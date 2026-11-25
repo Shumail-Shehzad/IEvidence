@@ -2,11 +2,18 @@
 import UIKit
 import AVFoundation
 
-class QRCodeScannerViewController: UIViewController {
+final class QRCodeScannerViewController: UIViewController {
+
+    // MARK: - Properties
 
     private var captureSession: AVCaptureSession?
     private var previewLayer: AVCaptureVideoPreviewLayer?
+
     private let messageLabel = UILabel()
+
+    private var hasScanned = false
+
+    // MARK: - View Lifecycle
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -17,35 +24,41 @@ class QRCodeScannerViewController: UIViewController {
         setupCamera()
     }
 
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+
+        previewLayer?.frame = view.bounds
+    }
+
     // MARK: - Camera Setup
 
     private func setupCamera() {
 
-        let authorizationStatus =
-            AVCaptureDevice.authorizationStatus(for: .video)
+        let status = AVCaptureDevice.authorizationStatus(for: .video)
 
-        switch authorizationStatus {
+        switch status {
 
         case .authorized:
             configureCamera()
 
         case .notDetermined:
-            AVCaptureDevice.requestAccess(for: .video) { granted in
+
+            AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
 
                 DispatchQueue.main.async {
+
+                    guard let self = self else { return }
 
                     if granted {
                         self.configureCamera()
                     } else {
-                        self.messageLabel.text =
-                            "Camera permission denied."
+                        self.messageLabel.text = "Camera permission denied."
                     }
                 }
             }
 
         default:
-            messageLabel.text =
-                "Please allow camera access in Settings."
+            messageLabel.text = "Please allow camera access in Settings."
         }
     }
 
@@ -53,8 +66,7 @@ class QRCodeScannerViewController: UIViewController {
 
         let session = AVCaptureSession()
 
-        guard let videoCaptureDevice =
-                AVCaptureDevice.default(for: .video) else {
+        guard let device = AVCaptureDevice.default(for: .video) else {
 
             messageLabel.text = "Camera is not available."
             return
@@ -62,38 +74,36 @@ class QRCodeScannerViewController: UIViewController {
 
         do {
 
-            let videoInput = try AVCaptureDeviceInput(
-                device: videoCaptureDevice
-            )
+            let input = try AVCaptureDeviceInput(device: device)
 
-            guard session.canAddInput(videoInput) else {
+            guard session.canAddInput(input) else {
+
                 messageLabel.text = "Cannot access camera input."
                 return
             }
 
-            session.addInput(videoInput)
+            session.addInput(input)
 
-            let metadataOutput = AVCaptureMetadataOutput()
+            let output = AVCaptureMetadataOutput()
 
-            guard session.canAddOutput(metadataOutput) else {
+            guard session.canAddOutput(output) else {
+
                 messageLabel.text = "Cannot configure QR scanner."
                 return
             }
 
-            session.addOutput(metadataOutput)
+            session.addOutput(output)
 
-            metadataOutput.setMetadataObjectsDelegate(
+            output.setMetadataObjectsDelegate(
                 self,
                 queue: DispatchQueue.main
             )
 
-            metadataOutput.metadataObjectTypes = [.qr]
+            output.metadataObjectTypes = [.qr]
 
             captureSession = session
 
-            let preview = AVCaptureVideoPreviewLayer(
-                session: session
-            )
+            let preview = AVCaptureVideoPreviewLayer(session: session)
 
             preview.videoGravity = .resizeAspectFill
             preview.frame = view.bounds
@@ -108,8 +118,7 @@ class QRCodeScannerViewController: UIViewController {
 
         } catch {
 
-            messageLabel.text =
-                "Camera error: \(error.localizedDescription)"
+            messageLabel.text = "Camera error: \(error.localizedDescription)"
         }
     }
 
@@ -119,9 +128,7 @@ class QRCodeScannerViewController: UIViewController {
 
         view.backgroundColor = .black
 
-        messageLabel.text =
-            "Point your camera at an evidence QR code"
-
+        messageLabel.text = "Point your camera at an iEvidence QR code"
         messageLabel.textColor = .white
         messageLabel.font = .boldSystemFont(ofSize: 17)
         messageLabel.textAlignment = .center
@@ -149,285 +156,102 @@ class QRCodeScannerViewController: UIViewController {
         ])
     }
 
-    // MARK: - Verification Alert
+    // MARK: - QR Verification
 
-    private func showVerificationAlert(
-        title: String,
-        message: String
-    ) {
+    private func verifyQRCode(_ scannedValue: String) {
 
-        messageLabel.text = title
+        let lines = scannedValue.components(separatedBy: .newlines)
 
-        let alert = UIAlertController(
-            title: title,
-            message: message,
-            preferredStyle: .alert
-        )
+        func getValue(for key: String) -> String? {
 
-        alert.addAction(
-            UIAlertAction(title: "OK", style: .default)
-        )
+            for line in lines {
 
-        present(alert, animated: true)
-    }
-}
+                let parts = line.split(
+                    separator: ":",
+                    maxSplits: 1
+                )
 
-// MARK: - QR Code Scanner Delegate
+                guard parts.count == 2 else {
+                    continue
+                }
 
-extension QRCodeScannerViewController:
-    AVCaptureMetadataOutputObjectsDelegate {
+                let scannedKey = parts[0]
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
 
-    func metadataOutput(
-        _ output: AVCaptureMetadataOutput,
-        didOutput metadataObjects: [AVMetadataObject],
-        from connection: AVCaptureConnection
-    ) {
+                if scannedKey == key {
 
-        guard let metadataObject =
-                metadataObjects.first as? AVMetadataMachineReadableCodeObject,
-              metadataObject.type == .qr,
-              let scannedValue = metadataObject.stringValue else {
+                    return String(parts[1])
+                        .trimmingCharacters(in: .whitespacesAndNewlines)
+                }
+            }
+
+            return nil
+        }
+
+        // Extract QR information
+
+        guard
+            let evidenceIDString = getValue(for: "Evidence ID"),
+            let evidenceID = UUID(uuidString: evidenceIDString),
+            let scannedHash = getValue(for: "SHA-256 Hash"),
+            scannedHash.range(
+                of: "^[0-9a-fA-F]{64}$",
+                options: .regularExpression
+            ) != nil
+
+        else {
+
+            showVerificationAlert(
+                title: "Invalid QR Code",
+                message: "The QR code does not contain valid iEvidence information."
+            )
 
             return
         }
-        
-        print("FULL SCANNED QR CONTENT:")
-        print(scannedValue)
 
-        print("SCANNED QR LINES:")
-        print(scannedValue.components(separatedBy: .newlines))
-        captureSession?.stopRunning()
+        // Find evidence using its ID
 
-        DispatchQueue.main.async {
+        guard let storedEvidence = EvidenceStorage.shared
+            .fetchEvidence(withID: evidenceID) else {
 
-            let lines = scannedValue.components(
-                separatedBy: .newlines
+            showVerificationAlert(
+                title: "Evidence Not Found",
+                message: "No matching evidence record was found on this device."
             )
 
-            // Read a value from the QR code.
-            func getValue(for key: String) -> String? {
-                guard let line = lines.first(where: { line in
-                    let parts = line.split(
-                        separator: ":",
-                        maxSplits: 1
-                    )
+            return
+        }
 
-                    guard let firstPart = parts.first else {
-                        return false
-                    }
+        // Compare SHA-256 hashes
 
-                    return firstPart.trimmingCharacters(
-                        in: .whitespacesAndNewlines
-                    ) == key
-                }) else {
-                    return nil
-                }
+        let hashIsValid = storedEvidence.sha256Hash
+            .caseInsensitiveCompare(scannedHash) == .orderedSame
 
-                let parts = line.split(separator: ":", maxSplits: 1)
+        // Verify actual evidence file
 
-                guard parts.count == 2 else {
-                    return nil
-                }
+        do {
 
-                return String(parts[1])
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
-            }
+            let fileIsValid = try EvidenceStorage.shared
+                .verifyIntegrity(of: storedEvidence)
 
-            // Extract QR information.
+            let isValid = hashIsValid && fileIsValid
 
-          
-            guard
-                let evidenceIDString = getValue(for: "Evidence ID"),
-                let evidenceID = UUID(uuidString: evidenceIDString),
-                let caseNumber = getValue(for: "Case Number"),
-                let scannedHash = getValue(for: "SHA-256 Hash"),
-                let scannedLatitude = getValue(for: "Latitude"),
-                let scannedAccuracy = getValue(for: "Accuracy"),
-                let scannedLongitude = getValue(for: "Longitude")
-            else {
-
-                self.showVerificationAlert(
-                    title: "Invalid QR Code",
-                    message: "Required evidence information is missing or invalid."
-                )
-
-                return
-            }
-
-            // Extract device information
-            let scannedUTCDate = getValue(for: "Collection Date (UTC)")
-                ?? getValue(for: "Collection Date (UTC):")
-            let scannedDeviceName = getValue(for: "Device Name")
-            let scannedIOSVersion = getValue(for: "iOS Version")
-            let scannedAppVersion = getValue(for: "App Version")
-
-
-            // Find evidence in local storage.
-
-            guard let storedEvidence = EvidenceStorage.shared
-                .fetchEvidence(for: caseNumber)
-                .first(where: { $0.id == evidenceID }) else {
-
-                self.showVerificationAlert(
-                    title: "Evidence Not Found",
-                    message: "No matching evidence record was found."
-                )
-
-                return
-            }
-
-            // Verify case number.
-
-            let caseIsValid =
-                storedEvidence.caseNumber == caseNumber
-
-            // Verify SHA-256 hash in QR code.
-
-            let hashIsValid =
-                storedEvidence.sha256Hash.caseInsensitiveCompare(
-                    scannedHash
-                ) == .orderedSame
-
-            // Verify GPS coordinates.
-
-            let latitudeIsValid: Bool
-
-            if scannedLatitude == "N/A" {
-                latitudeIsValid = storedEvidence.latitude == nil
-            } else {
-                latitudeIsValid =
-                    Double(scannedLatitude) == storedEvidence.latitude
-            }
-            
-            // Verify device information
-
-            let deviceNameIsValid =
-                (scannedDeviceName ?? "N/A") ==
-                (storedEvidence.deviceName ?? "N/A")
-
-            let iOSVersionIsValid =
-                (scannedIOSVersion ?? "N/A") ==
-                (storedEvidence.iOSVersion ?? "N/A")
-
-            let appVersionIsValid =
-                (scannedAppVersion ?? "N/A") ==
-                (storedEvidence.appVersion ?? "N/A")
-
-            // Verify UTC collection timestamp
-
-            let utcDateIsValid: Bool
-
-            print("Scanned UTC Date:", scannedUTCDate ?? "NIL")
-
-            print(
-                "Stored UTC Date:",
-                ISO8601DateFormatter().string(
-                    from: storedEvidence.dateCollected
-                )
-            )
-
-            if let scannedUTCDate = scannedUTCDate,
-               let scannedDate = ISO8601DateFormatter().date(
-                   from: scannedUTCDate
-               ) {
-
-                let difference = abs(
-                    scannedDate.timeIntervalSince(
-                        storedEvidence.dateCollected
-                    )
-                )
-
-                print("UTC Date Difference:", difference, "seconds")
-
-                utcDateIsValid = difference < 1
-
-            } else {
-                print("UTC Date Parsing Failed")
-                utcDateIsValid = false
-            }
-
-            let accuracyIsValid: Bool
-
-            if scannedAccuracy == "N/A" {
-                accuracyIsValid = storedEvidence.horizontalAccuracy == nil
-            } else {
-                accuracyIsValid =
-                    Double(scannedAccuracy) == storedEvidence.horizontalAccuracy
-            }
-
-            let longitudeIsValid: Bool
-
-            if scannedLongitude == "N/A" {
-                longitudeIsValid = storedEvidence.longitude == nil
-            } else {
-                longitudeIsValid =
-                    Double(scannedLongitude) == storedEvidence.longitude
-            }
-
-            // Verify actual stored evidence file integrity.
-
-            let fileIsValid: Bool
-
-            do {
-
-                fileIsValid = try EvidenceStorage.shared.verifyIntegrity(
-                    of: storedEvidence
-                )
-
-            } catch {
-
-                self.showVerificationAlert(
-                    title: "Verification Error",
-                    message: error.localizedDescription
-                )
-
-                return
-            }
-
-            // Final verification result.
-            let isValid =
-                caseIsValid &&
-                hashIsValid &&
-                latitudeIsValid &&
-                longitudeIsValid &&
-                accuracyIsValid &&
-                deviceNameIsValid &&
-                iOSVersionIsValid &&
-                appVersionIsValid &&
-                utcDateIsValid &&
-                fileIsValid
-            
-            print("Case Valid:", caseIsValid)
-            print("Hash Valid:", hashIsValid)
-            print("Latitude Valid:", latitudeIsValid)
-            print("Longitude Valid:", longitudeIsValid)
-            print("Accuracy Valid:", accuracyIsValid)
-            print("Device Name Valid:", deviceNameIsValid)
-            print("iOS Version Valid:", iOSVersionIsValid)
-            print("App Version Valid:", appVersionIsValid)
-            print("UTC Date Valid:", utcDateIsValid)
-            print("File Integrity Valid:", fileIsValid)
-            
             if isValid {
 
                 ChainOfCustodyStorage.shared.recordEvent(
                     evidence: storedEvidence,
                     action: "QR Code Verified",
                     performedBy: "Investigator",
-                    details: "Evidence ID, case number, SHA-256 hash, GPS coordinates, and actual file integrity verified."
+                    details: "Evidence ID, SHA-256 hash, and actual evidence file integrity verified."
                 )
-                self.showVerificationAlert(
+
+                showVerificationAlert(
                     title: "Evidence Verified",
                     message: """
                     Evidence ID: Verified
-                    Case Number: Verified
+
                     SHA-256 Hash: Verified
-                    GPS Coordinates: Verified
-                    GPS Accuracy: Verified
-                    Device Name: \(scannedDeviceName ?? "N/A")
-                    iOS Version: \(scannedIOSVersion ?? "N/A")
-                    App Version: \(scannedAppVersion ?? "N/A")
-                    Collection Timestamp (UTC): Verified
+
                     File Integrity: Verified
                     """
                 )
@@ -438,17 +262,79 @@ extension QRCodeScannerViewController:
                     evidence: storedEvidence,
                     action: "QR Code Verification Failed",
                     performedBy: "Investigator",
-                    details: "QR information, GPS coordinates, or actual evidence file integrity did not match."
+                    details: "QR hash or actual evidence file integrity did not match."
                 )
 
-                self.showVerificationAlert(
+                showVerificationAlert(
                     title: "Verification Failed",
                     message: """
                     One or more verification checks failed.
-                    Evidence information, GPS coordinates, or file integrity does not match.
+
+                    The evidence hash or actual file integrity does not match.
                     """
                 )
             }
+
+        } catch {
+
+            showVerificationAlert(
+                title: "Verification Error",
+                message: error.localizedDescription
+            )
         }
+    }
+
+    // MARK: - Verification Alert
+
+    private func showVerificationAlert(
+        title: String,
+        message: String
+    ) {
+
+        let alert = UIAlertController(
+            title: title,
+            message: message,
+            preferredStyle: .alert
+        )
+
+        alert.addAction(
+            UIAlertAction(title: "OK", style: .default) { [weak self] _ in
+
+                guard let self = self else { return }
+
+                self.navigationController?.popViewController(animated: true)
+            }
+        )
+
+        present(alert, animated: true)
+    }
+}
+
+// MARK: - QR Scanner Delegate
+
+extension QRCodeScannerViewController: AVCaptureMetadataOutputObjectsDelegate {
+
+    func metadataOutput(
+        _ output: AVCaptureMetadataOutput,
+        didOutput metadataObjects: [AVMetadataObject],
+        from connection: AVCaptureConnection
+    ) {
+
+        guard !hasScanned else { return }
+
+        guard
+            let metadataObject = metadataObjects.first
+                as? AVMetadataMachineReadableCodeObject,
+            metadataObject.type == .qr,
+            let scannedValue = metadataObject.stringValue
+        else {
+            return
+        }
+
+        hasScanned = true
+
+        captureSession?.stopRunning()
+
+        verifyQRCode(scannedValue)
     }
 }

@@ -3,9 +3,10 @@ import UIKit
 import Foundation
 import CryptoKit
 
-class EvidenceStorage {
+final class EvidenceStorage {
 
     static let shared = EvidenceStorage()
+
     private let storageKey = "savedEvidence"
 
     private init() {}
@@ -25,6 +26,7 @@ class EvidenceStorage {
         )
 
         if !FileManager.default.fileExists(atPath: folderURL.path) {
+
             try? FileManager.default.createDirectory(
                 at: folderURL,
                 withIntermediateDirectories: true
@@ -63,6 +65,7 @@ class EvidenceStorage {
             : sourceURL.pathExtension
 
         let fileName = UUID().uuidString + "." + fileExtension
+
         let destinationURL = folderURL.appendingPathComponent(fileName)
 
         // Read original evidence file
@@ -74,19 +77,20 @@ class EvidenceStorage {
         // Encrypt original evidence using AES-256-GCM
         let encryptedData = try EvidenceEncryption.encrypt(fileData)
 
-        // Save encrypted evidence to app storage
+        // Save encrypted evidence
         try encryptedData.write(
             to: destinationURL,
             options: .atomic
         )
 
-        // Protect evidence file while device is locked
+        // Protect evidence file
         try FileManager.default.setAttributes(
             [
                 .protectionKey: FileProtectionType.complete
             ],
             ofItemAtPath: destinationURL.path
         )
+
         // Create Evidence Object
         let evidence = EvidenceModel(
             id: UUID(),
@@ -101,7 +105,8 @@ class EvidenceStorage {
             deviceName: UIDevice.current.model,
             iOSVersion: UIDevice.current.systemVersion,
             appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
-            isEncrypted: true
+            isEncrypted: true,
+            reviewStatus: "Pending Review"
         )
 
         // Save metadata
@@ -127,6 +132,17 @@ class EvidenceStorage {
         }
     }
 
+    // MARK: - Fetch Evidence Using ID
+
+    func fetchEvidence(withID id: UUID) -> EvidenceModel? {
+
+        return fetchEvidence().first {
+            $0.id == id
+        }
+    }
+
+    // MARK: - Fetch All Evidence
+
     private func fetchEvidence() -> [EvidenceModel] {
 
         guard let savedData = UserDefaults.standard.data(
@@ -136,14 +152,53 @@ class EvidenceStorage {
         }
 
         do {
+
             return try JSONDecoder().decode(
                 [EvidenceModel].self,
                 from: savedData
             )
+
         } catch {
+
             print("Evidence loading error: \(error)")
             return []
         }
+    }
+
+    // MARK: - Update Evidence Review Status
+
+    func updateReviewStatus(
+        for evidence: EvidenceModel,
+        status: String
+    ) throws {
+
+        let allowedStatuses = [
+            "Pending Review",
+            "Under Review",
+            "Verified",
+            "Flagged"
+        ]
+
+        guard allowedStatuses.contains(status) else {
+            throw EvidenceStorageError.invalidReviewStatus
+        }
+
+        var allEvidence = fetchEvidence()
+
+        guard let index = allEvidence.firstIndex(
+            where: { $0.id == evidence.id }
+        ) else {
+            throw EvidenceStorageError.evidenceNotFound
+        }
+
+        allEvidence[index].reviewStatus = status
+
+        let encodedData = try JSONEncoder().encode(allEvidence)
+
+        UserDefaults.standard.set(
+            encodedData,
+            forKey: storageKey
+        )
     }
 
     // MARK: - Create Decrypted Temporary Evidence File
@@ -158,10 +213,8 @@ class EvidenceStorage {
             throw EvidenceStorageError.fileNotFound
         }
 
-        // Read stored evidence
         let storedData = try Data(contentsOf: originalURL)
 
-        // Support both encrypted and older unencrypted evidence
         let originalData: Data
 
         if evidence.isEncrypted == true {
@@ -173,7 +226,7 @@ class EvidenceStorage {
             originalData = storedData
         }
 
-        // Verify original evidence before creating temporary copy
+        // Verify original evidence
         let currentHash = generateSHA256(for: originalData)
 
         guard currentHash == evidence.sha256Hash else {
@@ -209,6 +262,7 @@ class EvidenceStorage {
             ],
             ofItemAtPath: temporaryURL.path
         )
+
         return temporaryURL
     }
 
@@ -227,37 +281,55 @@ class EvidenceStorage {
 
         let url = fileURL(for: evidence)
 
-        // Check whether evidence file exists
-        guard FileManager.default.fileExists(
-            atPath: url.path
-        ) else {
+        guard FileManager.default.fileExists(atPath: url.path) else {
             throw EvidenceStorageError.fileNotFound
         }
 
-        // Read stored evidence
         let storedData = try Data(contentsOf: url)
 
-        // Get original data
-        let originalData: Data
+        let savedHash = evidence.sha256Hash
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
 
+        // Explicitly encrypted evidence
         if evidence.isEncrypted == true {
 
-            // Decrypt AES-256-GCM evidence
-            originalData = try EvidenceEncryption.decrypt(storedData)
+            let decryptedData = try EvidenceEncryption.decrypt(storedData)
 
-        } else {
+            let calculatedHash = generateSHA256(for: decryptedData)
 
-            // Older evidence was stored without encryption
-            originalData = storedData
+            print("Encryption Mode: Encrypted")
+            print("Hash Match: \(calculatedHash == savedHash)")
+
+            return calculatedHash == savedHash
         }
 
-        // Generate SHA-256 hash
-        let currentHash = generateSHA256(for: originalData)
+        // Legacy evidence with unknown encryption status
+        if evidence.isEncrypted == nil {
 
-        // Compare with originally stored hash
-        return currentHash == evidence.sha256Hash
+            if let decryptedData = try? EvidenceEncryption.decrypt(storedData) {
+
+                let decryptedHash = generateSHA256(for: decryptedData)
+
+                print("Encryption Mode: Unknown - Decryption Attempted")
+                print("Decrypted Hash Match: \(decryptedHash == savedHash)")
+
+                if decryptedHash == savedHash {
+                    return true
+                }
+            }
+        }
+
+        // Check ordinary unencrypted evidence
+        let calculatedHash = generateSHA256(for: storedData)
+
+        print("Encryption Mode: Plaintext")
+        print("Saved Hash: \(savedHash)")
+        print("Calculated Hash: \(calculatedHash)")
+
+        return calculatedHash == savedHash
     }
-    
+
     // MARK: - Clean Temporary Decrypted Evidence
 
     func cleanTemporaryEvidenceFiles() {
@@ -275,6 +347,7 @@ class EvidenceStorage {
         }
 
         do {
+
             let files = try FileManager.default.contentsOfDirectory(
                 at: temporaryFolder,
                 includingPropertiesForKeys: nil
@@ -287,10 +360,10 @@ class EvidenceStorage {
             print("Temporary decrypted evidence files cleaned.")
 
         } catch {
+
             print("Temporary file cleanup error: \(error.localizedDescription)")
         }
     }
-
 
     // MARK: - Evidence Storage Errors
 
@@ -298,6 +371,8 @@ class EvidenceStorage {
 
         case fileNotFound
         case integrityCheckFailed
+        case invalidReviewStatus
+        case evidenceNotFound
 
         var errorDescription: String? {
 
@@ -308,6 +383,12 @@ class EvidenceStorage {
 
             case .integrityCheckFailed:
                 return "Evidence integrity verification failed. The file may have been modified."
+
+            case .invalidReviewStatus:
+                return "The selected evidence review status is invalid."
+
+            case .evidenceNotFound:
+                return "The evidence record could not be found."
             }
         }
     }

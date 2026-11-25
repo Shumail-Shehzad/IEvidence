@@ -372,51 +372,69 @@ class LoginViewController: UIViewController {
     
     // MARK: - Login
     
+   
     @objc private func loginTapped() {
-        
+
         let email = emailTextField.text?
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        
+
         let password = passwordTextField.text ?? ""
-        
+
         guard !email.isEmpty else {
-            
             showAlert(
                 title: "Missing Email",
                 message: "Please enter your email address."
             )
             return
         }
-        
+
         guard email.contains("@"), email.contains(".") else {
-            
             showAlert(
                 title: "Invalid Email",
                 message: "Please enter a valid email address."
             )
             return
         }
-        
+
         guard password.count >= 8 else {
-            
             showAlert(
                 title: "Invalid Password",
                 message: "Password must contain at least 8 characters."
             )
             return
         }
-        
+
+        // Save a temporary demo session in Keychain
+        let demoSession = UUID().uuidString
+
+        let isSaved = KeychainManager.shared.save(
+            key: "loginSession",
+            value: demoSession
+        )
+
+        guard isSaved else {
+            showAlert(
+                title: "Session Error",
+                message: "Unable to save your login session securely."
+            )
+            return
+        }
+
         let alert = UIAlertController(
-            title: "Validation Successful",
-            message: "Your information is ready for server authentication.",
+            title: "Login Successful",
+            message: "Your demo session has been saved securely.",
             preferredStyle: .alert
         )
-        alert.addAction(UIAlertAction(title: "OK", style: .default) { [weak self] _ in
-            self?.openDashboard()
-        })
+
+        alert.addAction(
+            UIAlertAction(title: "OK", style: .default) { [weak self] _ in
+                self?.openDashboard()
+            }
+        )
+
         present(alert, animated: true)
     }
-    
+
     // MARK: - Alert
     
     private func showAlert(title: String, message: String) {

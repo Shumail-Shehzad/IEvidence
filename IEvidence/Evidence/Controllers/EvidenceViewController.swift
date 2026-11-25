@@ -4,7 +4,45 @@ import UniformTypeIdentifiers
 import CoreLocation
 import MapKit
 
+// MARK: - Padded Label
 
+final class PaddedLabel: UILabel {
+
+    private let textInsets = UIEdgeInsets(
+        top: 12,
+        left: 16,
+        bottom: 12,
+        right: 16
+    )
+
+    override func drawText(in rect: CGRect) {
+        super.drawText(in: rect.inset(by: textInsets))
+    }
+
+    override func textRect(
+        forBounds bounds: CGRect,
+        limitedToNumberOfLines numberOfLines: Int
+    ) -> CGRect {
+
+        let insetBounds = bounds.inset(by: textInsets)
+
+        let textRect = super.textRect(
+            forBounds: insetBounds,
+            limitedToNumberOfLines: numberOfLines
+        )
+
+        return textRect.inset(
+            by: UIEdgeInsets(
+                top: -textInsets.top,
+                left: -textInsets.left,
+                bottom: -textInsets.bottom,
+                right: -textInsets.right
+            )
+        )
+    }
+}
+
+// MARK: - Evidence View Controller
 
 class EvidenceViewController: UIViewController {
 
@@ -13,21 +51,213 @@ class EvidenceViewController: UIViewController {
     var caseNumber: String = ""
 
     private var evidenceList: [EvidenceModel] = []
+
     private let searchController = UISearchController(
         searchResultsController: nil
     )
 
-    private var filteredEvidence: [EvidenceModel] = []
+    // Main Table View
 
     private let tableView = UITableView()
 
+    // Table Header
+
+    private let headerView = UIView()
+    private let headerStack = UIStackView()
+
+    // Summary
+
+    private let summaryLabel = PaddedLabel()
+
     private let emptyLabel = UILabel()
 
-    private var selectedFileURL: URL?
-    
+    // Verify All Button
+
+    private let verifyAllButton = UIButton(type: .system)
+
+    private var isVerifyingAll = false
+
+    // Evidence Type Filter
+
+    private let filterControl = UISegmentedControl(
+        items: ["All", "Images", "Videos", "PDFs", "Other"]
+    )
+
+    // Review Status Filter
+
+    private let reviewFilterLabel = UILabel()
+
+    private let reviewFilterControl = UISegmentedControl(
+        items: ["All", "Pending", "In Review", "Verified", "Flagged"]
+    )
+
+    // Sorting
+
+    private let sortControl = UISegmentedControl(
+        items: ["Newest", "Oldest", "A–Z", "Z–A", "Type"]
+    )
+
+    private let sortLabel = UILabel()
+
+    private var selectedFilterIndex = 0
+
+    private var selectedReviewFilterIndex = 0
+
+    private var selectedSortIndex = 0
+
+    // Location
+
     private let locationManager = CLLocationManager()
-    
+
     private var currentLocation: CLLocation?
+
+    // MARK: - Filtered and Sorted Evidence
+
+    private var displayedEvidence: [EvidenceModel] {
+
+        var results = evidenceList
+
+        // Evidence Type Filter
+
+        switch selectedFilterIndex {
+
+        case 1:
+
+            results = results.filter {
+                $0.evidenceType == "Image"
+            }
+
+        case 2:
+
+            results = results.filter {
+                $0.evidenceType == "Video"
+            }
+
+        case 3:
+
+            results = results.filter {
+                $0.evidenceType == "PDF Document"
+            }
+
+        case 4:
+
+            results = results.filter {
+                $0.evidenceType != "Image" &&
+                $0.evidenceType != "Video" &&
+                $0.evidenceType != "PDF Document"
+            }
+
+        default:
+            break
+        }
+
+        // Review Status Filter
+
+        switch selectedReviewFilterIndex {
+
+        case 1:
+
+            results = results.filter {
+                $0.currentReviewStatus == "Pending Review"
+            }
+
+        case 2:
+
+            results = results.filter {
+                $0.currentReviewStatus == "Under Review"
+            }
+
+        case 3:
+
+            results = results.filter {
+                $0.currentReviewStatus == "Verified"
+            }
+
+        case 4:
+
+            results = results.filter {
+                $0.currentReviewStatus == "Flagged"
+            }
+
+        default:
+            break
+        }
+
+        // Search Filter
+
+        if searchController.isActive {
+
+            let searchText = searchController.searchBar.text ?? ""
+
+            if !searchText.isEmpty {
+
+                results = results.filter { evidence in
+
+                    evidence.fileName.localizedCaseInsensitiveContains(searchText) ||
+
+                    evidence.evidenceDescription.localizedCaseInsensitiveContains(searchText) ||
+
+                    evidence.currentReviewStatus.localizedCaseInsensitiveContains(searchText)
+                }
+            }
+        }
+
+        // Sorting
+
+        switch selectedSortIndex {
+
+        case 0:
+
+            results.sort {
+                $0.dateCollected > $1.dateCollected
+            }
+
+        case 1:
+
+            results.sort {
+                $0.dateCollected < $1.dateCollected
+            }
+
+        case 2:
+
+            results.sort {
+                $0.fileName.localizedCaseInsensitiveCompare(
+                    $1.fileName
+                ) == .orderedAscending
+            }
+
+        case 3:
+
+            results.sort {
+                $0.fileName.localizedCaseInsensitiveCompare(
+                    $1.fileName
+                ) == .orderedDescending
+            }
+
+        case 4:
+
+            results.sort {
+
+                let typeComparison = $0.evidenceType.localizedCaseInsensitiveCompare(
+                    $1.evidenceType
+                )
+
+                if typeComparison == .orderedSame {
+
+                    return $0.fileName.localizedCaseInsensitiveCompare(
+                        $1.fileName
+                    ) == .orderedAscending
+                }
+
+                return typeComparison == .orderedAscending
+            }
+
+        default:
+            break
+        }
+
+        return results
+    }
 
     // MARK: - View Lifecycle
 
@@ -37,21 +267,30 @@ class EvidenceViewController: UIViewController {
         setupScreen()
         setupUI()
         setupConstraints()
-        loadEvidence()
         setupSearchController()
         setupLocationManager()
     }
 
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+
+        loadEvidence()
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+
+        updateTableHeaderHeight()
+    }
+
     // MARK: - Screen Setup
 
-   
     private func setupScreen() {
 
         view.backgroundColor = .systemGroupedBackground
 
         title = "Case Evidence"
 
-        // Add Evidence button
         let addButton = UIBarButtonItem(
             title: "Add Evidence",
             style: .plain,
@@ -59,20 +298,28 @@ class EvidenceViewController: UIViewController {
             action: #selector(addEvidenceTapped)
         )
 
-        // Evidence History button
         let historyButton = UIBarButtonItem(
             title: "History",
             style: .plain,
             target: self,
             action: #selector(historyTapped)
         )
+        let verificationButton = UIBarButtonItem(
+            title: "Verification",
+            style: .plain,
+            target: self,
+            action: #selector(verificationHistoryTapped)
+        )
 
         navigationItem.rightBarButtonItems = [
             addButton,
-            historyButton
+            historyButton,
+            verificationButton
         ]
     }
-    
+
+    // MARK: - Location Setup
+
     private func setupLocationManager() {
 
         locationManager.delegate = self
@@ -86,6 +333,8 @@ class EvidenceViewController: UIViewController {
 
     private func setupUI() {
 
+        // MARK: Table View
+
         tableView.translatesAutoresizingMaskIntoConstraints = false
 
         tableView.delegate = self
@@ -98,15 +347,257 @@ class EvidenceViewController: UIViewController {
 
         tableView.backgroundColor = .clear
 
+        tableView.separatorStyle = .singleLine
+        tableView.separatorColor = .separator
+
+        tableView.rowHeight = UITableView.automaticDimension
+        tableView.estimatedRowHeight = 145
+
+        tableView.isScrollEnabled = true
+
+        tableView.contentInset = UIEdgeInsets(
+            top: 4,
+            left: 0,
+            bottom: 16,
+            right: 0
+        )
+
         view.addSubview(tableView)
 
-        emptyLabel.text = "No evidence added yet."
-        emptyLabel.textColor = .secondaryLabel
-        emptyLabel.textAlignment = .center
-        emptyLabel.font = .systemFont(ofSize: 16)
-        emptyLabel.translatesAutoresizingMaskIntoConstraints = false
+        // MARK: Header View
 
-        view.addSubview(emptyLabel)
+        headerView.backgroundColor = .systemGroupedBackground
+
+        headerStack.translatesAutoresizingMaskIntoConstraints = false
+
+        headerStack.axis = .vertical
+        headerStack.spacing = 12
+        headerStack.alignment = .fill
+
+        headerView.addSubview(headerStack)
+
+        NSLayoutConstraint.activate([
+
+            headerStack.topAnchor.constraint(
+                equalTo: headerView.topAnchor,
+                constant: 12
+            ),
+
+            headerStack.leadingAnchor.constraint(
+                equalTo: headerView.leadingAnchor,
+                constant: 16
+            ),
+
+            headerStack.trailingAnchor.constraint(
+                equalTo: headerView.trailingAnchor,
+                constant: -16
+            ),
+
+            headerStack.bottomAnchor.constraint(
+                equalTo: headerView.bottomAnchor,
+                constant: -12
+            )
+        ])
+
+        // MARK: Evidence Summary
+
+        summaryLabel.numberOfLines = 0
+
+        summaryLabel.textAlignment = .left
+
+        summaryLabel.font = .systemFont(
+            ofSize: 14,
+            weight: .medium
+        )
+
+        summaryLabel.textColor = .label
+
+        summaryLabel.backgroundColor =
+            .secondarySystemGroupedBackground
+
+        summaryLabel.layer.cornerRadius = 12
+        summaryLabel.layer.masksToBounds = true
+
+        headerStack.addArrangedSubview(summaryLabel)
+
+        // MARK: Verify All Evidence Button
+
+        var verifyButtonConfiguration = UIButton.Configuration.filled()
+
+        verifyButtonConfiguration.title = "Verify All Evidence"
+
+        verifyButtonConfiguration.image = UIImage(
+            systemName: "checkmark.shield.fill"
+        )
+
+        verifyButtonConfiguration.imagePadding = 8
+        verifyButtonConfiguration.cornerStyle = .medium
+
+        verifyAllButton.configuration = verifyButtonConfiguration
+
+        verifyAllButton.addTarget(
+            self,
+            action: #selector(verifyAllEvidenceTapped),
+            for: .touchUpInside
+        )
+
+        verifyAllButton.heightAnchor.constraint(
+            equalToConstant: 48
+        ).isActive = true
+
+        headerStack.addArrangedSubview(verifyAllButton)
+
+        // MARK: Evidence Type Filter
+
+        filterControl.selectedSegmentIndex = 0
+
+        filterControl.addTarget(
+            self,
+            action: #selector(filterChanged),
+            for: .valueChanged
+        )
+
+        filterControl.setTitleTextAttributes(
+            [
+                .font: UIFont.systemFont(
+                    ofSize: 13,
+                    weight: .semibold
+                )
+            ],
+            for: .normal
+        )
+
+        filterControl.setTitleTextAttributes(
+            [
+                .font: UIFont.systemFont(
+                    ofSize: 13,
+                    weight: .bold
+                )
+            ],
+            for: .selected
+        )
+
+        headerStack.addArrangedSubview(filterControl)
+
+        filterControl.heightAnchor.constraint(
+            equalToConstant: 44
+        ).isActive = true
+
+        // MARK: Review Filter Label
+
+        reviewFilterLabel.text = "FILTER BY REVIEW STATUS"
+
+        reviewFilterLabel.font = .systemFont(
+            ofSize: 12,
+            weight: .bold
+        )
+
+        reviewFilterLabel.textColor = .secondaryLabel
+
+        headerStack.addArrangedSubview(reviewFilterLabel)
+
+        // MARK: Review Filter Control
+
+        reviewFilterControl.selectedSegmentIndex = 0
+
+        reviewFilterControl.addTarget(
+            self,
+            action: #selector(reviewFilterChanged),
+            for: .valueChanged
+        )
+
+        reviewFilterControl.setTitleTextAttributes(
+            [
+                .font: UIFont.systemFont(
+                    ofSize: 11,
+                    weight: .medium
+                )
+            ],
+            for: .normal
+        )
+
+        reviewFilterControl.setTitleTextAttributes(
+            [
+                .font: UIFont.systemFont(
+                    ofSize: 11,
+                    weight: .bold
+                )
+            ],
+            for: .selected
+        )
+
+        headerStack.addArrangedSubview(reviewFilterControl)
+
+        reviewFilterControl.heightAnchor.constraint(
+            equalToConstant: 38
+        ).isActive = true
+
+        // MARK: Sorting Label
+
+        sortLabel.text = "SORT BY"
+
+        sortLabel.font = .systemFont(
+            ofSize: 12,
+            weight: .bold
+        )
+
+        sortLabel.textColor = .secondaryLabel
+
+        headerStack.addArrangedSubview(sortLabel)
+
+        // MARK: Sorting Control
+
+        sortControl.selectedSegmentIndex = 0
+
+        sortControl.addTarget(
+            self,
+            action: #selector(sortChanged),
+            for: .valueChanged
+        )
+
+        sortControl.setTitleTextAttributes(
+            [
+                .font: UIFont.systemFont(
+                    ofSize: 11,
+                    weight: .medium
+                )
+            ],
+            for: .normal
+        )
+
+        sortControl.setTitleTextAttributes(
+            [
+                .font: UIFont.systemFont(
+                    ofSize: 11,
+                    weight: .bold
+                )
+            ],
+            for: .selected
+        )
+
+        headerStack.addArrangedSubview(sortControl)
+
+        sortControl.heightAnchor.constraint(
+            equalToConstant: 38
+        ).isActive = true
+
+        // MARK: Empty State
+
+        emptyLabel.text = "No evidence added yet."
+
+        emptyLabel.textColor = .secondaryLabel
+
+        emptyLabel.textAlignment = .center
+
+        emptyLabel.font = .systemFont(ofSize: 16)
+
+        emptyLabel.numberOfLines = 0
+
+        tableView.backgroundView = emptyLabel
+
+        // Set Header
+
+        tableView.tableHeaderView = headerView
     }
 
     // MARK: - Constraints
@@ -118,23 +609,60 @@ class EvidenceViewController: UIViewController {
             tableView.topAnchor.constraint(
                 equalTo: view.safeAreaLayoutGuide.topAnchor
             ),
+
             tableView.leadingAnchor.constraint(
                 equalTo: view.leadingAnchor
             ),
+
             tableView.trailingAnchor.constraint(
                 equalTo: view.trailingAnchor
             ),
-            tableView.bottomAnchor.constraint(
-                equalTo: view.bottomAnchor
-            ),
 
-            emptyLabel.centerXAnchor.constraint(
-                equalTo: view.centerXAnchor
-            ),
-            emptyLabel.centerYAnchor.constraint(
-                equalTo: view.centerYAnchor
+            tableView.bottomAnchor.constraint(
+                equalTo: view.safeAreaLayoutGuide.bottomAnchor
             )
         ])
+    }
+
+    // MARK: - Update Table Header Height
+
+    private func updateTableHeaderHeight() {
+
+        let headerWidth = tableView.bounds.width
+
+        guard headerWidth > 0 else {
+            return
+        }
+
+        let targetSize = CGSize(
+            width: headerWidth,
+            height: UIView.layoutFittingCompressedSize.height
+        )
+
+        let fittingSize = headerView.systemLayoutSizeFitting(
+            targetSize,
+            withHorizontalFittingPriority: .required,
+            verticalFittingPriority: .fittingSizeLevel
+        )
+
+        let newHeight = ceil(fittingSize.height)
+
+        let needsUpdate =
+            abs(headerView.frame.height - newHeight) > 0.5 ||
+            abs(headerView.frame.width - headerWidth) > 0.5
+
+        guard needsUpdate else {
+            return
+        }
+
+        headerView.frame = CGRect(
+            x: 0,
+            y: 0,
+            width: headerWidth,
+            height: newHeight
+        )
+
+        tableView.tableHeaderView = headerView
     }
 
     // MARK: - Load Evidence
@@ -145,29 +673,418 @@ class EvidenceViewController: UIViewController {
             for: caseNumber
         )
 
-        emptyLabel.isHidden = !evidenceList.isEmpty
+        updateEvidenceSummary()
+
+        updateEmptyState()
+
+        tableView.reloadData()
+
+        tableView.setNeedsLayout()
+        tableView.layoutIfNeeded()
+
+        updateTableHeaderHeight()
+    }
+
+    // MARK: - Evidence Collection and Review Summary
+
+    private func updateEvidenceSummary() {
+
+        let totalCount = evidenceList.count
+
+        // MARK: Evidence Type Counts
+
+        let imageCount = evidenceList.filter {
+            $0.evidenceType == "Image"
+        }.count
+
+        let videoCount = evidenceList.filter {
+            $0.evidenceType == "Video"
+        }.count
+
+        let pdfCount = evidenceList.filter {
+            $0.evidenceType == "PDF Document"
+        }.count
+
+        let otherCount = totalCount - imageCount - videoCount - pdfCount
+
+        // MARK: Review Status Counts
+
+        let pendingCount = evidenceList.filter {
+            $0.currentReviewStatus == "Pending Review"
+        }.count
+
+        let underReviewCount = evidenceList.filter {
+            $0.currentReviewStatus == "Under Review"
+        }.count
+
+        let reviewVerifiedCount = evidenceList.filter {
+            $0.currentReviewStatus == "Verified"
+        }.count
+
+        let flaggedCount = evidenceList.filter {
+            $0.currentReviewStatus == "Flagged"
+        }.count
+
+        // MARK: Integrity Verification History
+
+        let caseRecords = ChainOfCustodyStorage.shared
+            .fetchRecords(forCaseNumber: caseNumber)
+            .sorted {
+                $0.date > $1.date
+            }
+
+        var latestVerificationStatus: [UUID: String] = [:]
+
+        for record in caseRecords {
+
+            let isVerificationEvent =
+                record.action == "Evidence Integrity Verified" ||
+                record.action == "Evidence Integrity Verification Failed"
+
+            guard isVerificationEvent else {
+                continue
+            }
+
+            // Keep only the latest verification result per evidence.
+            if latestVerificationStatus[record.evidenceID] == nil {
+
+                latestVerificationStatus[record.evidenceID] = record.action
+            }
+        }
+
+        let integrityVerifiedCount = latestVerificationStatus.values.filter {
+            $0 == "Evidence Integrity Verified"
+        }.count
+
+        let integrityFailedCount = latestVerificationStatus.values.filter {
+            $0 == "Evidence Integrity Verification Failed"
+        }.count
+
+        let notCheckedCount = max(
+            0,
+            totalCount - latestVerificationStatus.count
+        )
+
+        // MARK: Final Summary
+
+        summaryLabel.text = """
+
+        EVIDENCE COLLECTION SUMMARY
+
+        Total Evidence: \(totalCount)
+
+        Images: \(imageCount)     Videos: \(videoCount)
+
+        PDFs: \(pdfCount)         Other Files: \(otherCount)
+
+
+        EVIDENCE REVIEW SUMMARY
+
+        Pending Review: \(pendingCount)
+
+        Under Review: \(underReviewCount)
+
+        Verified: \(reviewVerifiedCount)
+
+        Flagged: \(flaggedCount)
+
+
+        INTEGRITY VERIFICATION SUMMARY
+
+        Integrity Verified: \(integrityVerifiedCount)
+
+        Integrity Failed: \(integrityFailedCount)
+
+        Not Checked: \(notCheckedCount)
+
+        """
+    }
+
+
+    // MARK: - Empty State
+
+    private func updateEmptyState() {
+
+        if evidenceList.isEmpty {
+
+            emptyLabel.text = "No evidence added yet."
+
+        } else if displayedEvidence.isEmpty {
+
+            emptyLabel.text = """
+
+            No Matching Evidence
+
+            Try changing your evidence type filter,
+            review status filter, or search.
+
+            """
+
+        } else {
+
+            emptyLabel.text = nil
+        }
+
+        emptyLabel.isHidden = !displayedEvidence.isEmpty
+    }
+
+    // MARK: - Evidence Type Filter Changed
+
+    @objc private func filterChanged() {
+
+        selectedFilterIndex = filterControl.selectedSegmentIndex
+
+        updateEmptyState()
 
         tableView.reloadData()
     }
-    
+
+    // MARK: - Review Status Filter Changed
+
+    @objc private func reviewFilterChanged() {
+
+        selectedReviewFilterIndex =
+            reviewFilterControl.selectedSegmentIndex
+
+        updateEmptyState()
+
+        tableView.reloadData()
+    }
+
+    // MARK: - Sort Changed
+
+    @objc private func sortChanged() {
+
+        selectedSortIndex = sortControl.selectedSegmentIndex
+
+        updateEmptyState()
+
+        tableView.reloadData()
+    }
+
     // MARK: - Open Evidence History
 
     @objc private func historyTapped() {
 
-        let historyVC = EvidenceHistoryViewController()
+        BiometricAuth.shared.authenticate { [weak self] success, error in
 
-        historyVC.caseNumber = caseNumber
+            guard let self = self else { return }
 
-        navigationController?.pushViewController(
-            historyVC,
-            animated: true
-        )
+            guard success else {
+
+                self.showMessage(
+                    error ?? "Authentication is required to access evidence history."
+                )
+
+                return
+            }
+
+            let historyVC = EvidenceHistoryViewController()
+
+            historyVC.caseNumber = self.caseNumber
+
+            self.navigationController?.pushViewController(
+                historyVC,
+                animated: true
+            )
+        }
     }
 
+    // MARK: - Verify All Evidence
+
+    @objc private func verifyAllEvidenceTapped() {
+
+        guard !evidenceList.isEmpty else {
+
+            showMessage(
+                "There is no evidence available to verify."
+            )
+
+            return
+        }
+
+        guard !isVerifyingAll else {
+            return
+        }
+
+        BiometricAuth.shared.authenticate { [weak self] success, error in
+
+            guard let self = self else {
+                return
+            }
+
+            guard success else {
+
+                self.showMessage(
+                    error ?? "Authentication is required to verify evidence."
+                )
+
+                return
+            }
+
+            self.startBulkIntegrityVerification()
+        }
+    }
+
+    // MARK: - Start Bulk Verification
+
+    private func startBulkIntegrityVerification() {
+
+        guard !isVerifyingAll else {
+            return
+        }
+
+        let evidenceToVerify = evidenceList
+
+        guard !evidenceToVerify.isEmpty else {
+            showMessage("No evidence is available.")
+            return
+        }
+
+        isVerifyingAll = true
+
+        verifyAllButton.isEnabled = false
+
+        var configuration = verifyAllButton.configuration
+
+        configuration?.title = "Verifying Evidence..."
+
+        configuration?.image = UIImage(
+            systemName: "hourglass"
+        )
+
+        verifyAllButton.configuration = configuration
+
+        DispatchQueue.global(qos: .userInitiated).async {
+
+            var verifiedCount = 0
+            var failedCount = 0
+
+            for evidence in evidenceToVerify {
+
+                do {
+
+                    let isValid = try EvidenceStorage.shared.verifyIntegrity(
+                        of: evidence
+                    )
+
+                    if isValid {
+
+                        verifiedCount += 1
+
+                        ChainOfCustodyStorage.shared.recordEvent(
+                            evidence: evidence,
+                            action: "Evidence Integrity Verified",
+                            performedBy: "Investigator",
+                            details: "Evidence integrity was successfully verified during bulk case verification. The calculated SHA-256 hash matched the saved hash."
+                        )
+
+                    } else {
+
+                        failedCount += 1
+
+                        ChainOfCustodyStorage.shared.recordEvent(
+                            evidence: evidence,
+                            action: "Evidence Integrity Verification Failed",
+                            performedBy: "Investigator",
+                            details: "Evidence failed bulk integrity verification. The calculated SHA-256 hash did not match the saved hash."
+                        )
+                    }
+
+                } catch {
+
+                    failedCount += 1
+
+                    ChainOfCustodyStorage.shared.recordEvent(
+                        evidence: evidence,
+                        action: "Evidence Integrity Verification Failed",
+                        performedBy: "Investigator",
+                        details: "Bulk integrity verification failed: \(error.localizedDescription)"
+                    )
+                }
+            }
+
+            DispatchQueue.main.async {
+
+                self.isVerifyingAll = false
+
+                self.verifyAllButton.isEnabled = true
+
+                var configuration = self.verifyAllButton.configuration
+
+                configuration?.title = "Verify All Evidence"
+
+                configuration?.image = UIImage(
+                    systemName: "checkmark.shield.fill"
+                )
+
+                self.verifyAllButton.configuration = configuration
+
+                let totalCount = evidenceToVerify.count
+
+                let resultMessage: String
+
+                if failedCount == 0 {
+
+                    resultMessage = """
+                    BULK VERIFICATION COMPLETED
+
+                    Total Evidence: \(totalCount)
+
+                    Successfully Verified: \(verifiedCount)
+
+                    Failed Verification: \(failedCount)
+
+                    All evidence files passed integrity verification.
+                    """
+
+                } else {
+
+                    resultMessage = """
+                    BULK VERIFICATION COMPLETED
+
+                    Total Evidence: \(totalCount)
+
+                    Successfully Verified: \(verifiedCount)
+
+                    Failed Verification: \(failedCount)
+
+                    Some evidence files failed verification. Please inspect those records individually.
+                    """
+                }
+
+                self.showBulkVerificationResult(
+                    title: failedCount == 0
+                        ? "Verification Successful"
+                        : "Verification Completed with Errors",
+                    message: resultMessage
+                )
+            }
+        }
+    }
+
+    // MARK: - Bulk Verification Result
+
+    private func showBulkVerificationResult(
+        title: String,
+        message: String
+    ) {
+
+        let alert = UIAlertController(
+            title: title,
+            message: message,
+            preferredStyle: .alert
+        )
+
+        alert.addAction(
+            UIAlertAction(title: "OK", style: .default)
+        )
+
+        present(alert, animated: true)
+    }
 
     // MARK: - Add Evidence
 
-  
     @objc private func addEvidenceTapped() {
 
         let alert = UIAlertController(
@@ -199,12 +1116,11 @@ class EvidenceViewController: UIViewController {
         )
 
         if let popover = alert.popoverPresentationController {
-            popover.barButtonItem = navigationItem.rightBarButtonItem
+            popover.barButtonItem = navigationItem.rightBarButtonItems?.first
         }
 
         present(alert, animated: true)
     }
-
 
     // MARK: - Description Alert
 
@@ -212,18 +1128,20 @@ class EvidenceViewController: UIViewController {
 
         let alert = UIAlertController(
             title: "Evidence Description",
-            message: "Enter a description for this image.",
+            message: "Enter a description for this evidence.",
             preferredStyle: .alert
         )
 
         alert.addTextField { textField in
 
-            textField.placeholder = "Example: Photograph of recovered item"
-
+            textField.placeholder =
+                "Example: Photograph of recovered item"
         }
 
         alert.addAction(
-            UIAlertAction(title: "Cancel", style: .cancel)
+            UIAlertAction(title: "Cancel", style: .cancel) { _ in
+                try? FileManager.default.removeItem(at: fileURL)
+            }
         )
 
         alert.addAction(
@@ -236,8 +1154,10 @@ class EvidenceViewController: UIViewController {
                     .trimmingCharacters(
                         in: .whitespacesAndNewlines
                     ) ?? ""
-
+                
                 guard !description.isEmpty else {
+
+                    try? FileManager.default.removeItem(at: fileURL)
 
                     self.showMessage(
                         "Please enter an evidence description."
@@ -250,6 +1170,8 @@ class EvidenceViewController: UIViewController {
                     fileURL: fileURL,
                     description: description
                 )
+
+                try? FileManager.default.removeItem(at: fileURL)
             }
         )
 
@@ -275,7 +1197,7 @@ class EvidenceViewController: UIViewController {
                 longitude: location?.coordinate.longitude,
                 horizontalAccuracy: location?.horizontalAccuracy
             )
-                
+
             ChainOfCustodyStorage.shared.recordEvent(
                 evidence: evidence,
                 action: "Evidence Added",
@@ -287,7 +1209,9 @@ class EvidenceViewController: UIViewController {
 
             loadEvidence()
 
-            showMessage("Evidence imported and SHA-256 hash generated.")
+            showMessage(
+                "Evidence imported and SHA-256 hash generated."
+            )
 
         } catch {
 
@@ -313,81 +1237,119 @@ class EvidenceViewController: UIViewController {
 
         present(alert, animated: true)
     }
+    // MARK: - Verification History
+
+    @objc private func verificationHistoryTapped() {
+
+        BiometricAuth.shared.authenticate { [weak self] success, error in
+
+            guard let self = self else { return }
+
+            guard success else {
+
+                self.showMessage(
+                    error ?? "Authentication is required to access verification history."
+                )
+
+                return
+            }
+
+            let historyVC = EvidenceVerificationHistoryViewController()
+
+            historyVC.caseNumber = self.caseNumber
+
+            self.navigationController?.pushViewController(
+                historyVC,
+                animated: true
+            )
+        }
+    }
 }
 
 // MARK: - Photo Picker Delegate
 
 extension EvidenceViewController: PHPickerViewControllerDelegate {
-    
-    
+
     func picker(
         _ picker: PHPickerViewController,
         didFinishPicking results: [PHPickerResult]
     ) {
+
         picker.dismiss(animated: true)
-        
+
         guard let result = results.first else {
             return
         }
-        
+
         let typeIdentifier: String
         let evidenceType: String
-        
+
         if result.itemProvider.hasItemConformingToTypeIdentifier(
             UTType.image.identifier
         ) {
+
             typeIdentifier = UTType.image.identifier
             evidenceType = "Image"
-            
+
         } else if result.itemProvider.hasItemConformingToTypeIdentifier(
             UTType.movie.identifier
         ) {
+
             typeIdentifier = UTType.movie.identifier
             evidenceType = "Video"
-            
+
         } else {
+
             showMessage("Unsupported evidence file.")
             return
         }
-        
+
         result.itemProvider.loadFileRepresentation(
             forTypeIdentifier: typeIdentifier
         ) { [weak self] url, error in
-            
+
             guard let self = self else { return }
-            
+
             if let error = error {
+
                 DispatchQueue.main.async {
+
                     self.showMessage(
                         "\(evidenceType) import failed: \(error.localizedDescription)"
                     )
                 }
+
                 return
             }
-            
+
             guard let url = url else {
+
                 DispatchQueue.main.async {
                     self.showMessage("Could not access the selected file.")
                 }
+
                 return
             }
-            
+
             let temporaryURL = FileManager.default.temporaryDirectory
                 .appendingPathComponent(UUID().uuidString)
                 .appendingPathExtension(url.pathExtension)
-            
+
             do {
+
                 try FileManager.default.copyItem(
                     at: url,
                     to: temporaryURL
                 )
-                
+
                 DispatchQueue.main.async {
                     self.showDescriptionAlert(for: temporaryURL)
                 }
-                
+
             } catch {
+
                 DispatchQueue.main.async {
+
                     self.showMessage(
                         "Could not prepare \(evidenceType.lowercased()): \(error.localizedDescription)"
                     )
@@ -396,34 +1358,43 @@ extension EvidenceViewController: PHPickerViewControllerDelegate {
         }
     }
 }
+
+// MARK: - Document Picker Delegate
+
 extension EvidenceViewController: UIDocumentPickerDelegate {
-    
-    
+
     func documentPicker(
         _ controller: UIDocumentPickerViewController,
         didPickDocumentsAt urls: [URL]
     ) {
+
         guard let selectedURL = urls.first else {
             return
         }
-        
-        let accessGranted = selectedURL.startAccessingSecurityScopedResource()
+
+        let accessGranted =
+            selectedURL.startAccessingSecurityScopedResource()
+
         defer {
+
             if accessGranted {
                 selectedURL.stopAccessingSecurityScopedResource()
             }
         }
-        
+
         let temporaryURL = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString)
             .appendingPathExtension(selectedURL.pathExtension)
-        
+
         do {
+
             try FileManager.default.copyItem(
                 at: selectedURL,
                 to: temporaryURL
             )
+
         } catch {
+
             let errorAlert = UIAlertController(
                 title: "Import Failed",
                 message: error.localizedDescription,
@@ -437,36 +1408,50 @@ extension EvidenceViewController: UIDocumentPickerDelegate {
             present(errorAlert, animated: true)
             return
         }
-        
+
         let alert = UIAlertController(
             title: "Evidence Description",
             message: "Enter a description for this PDF.",
             preferredStyle: .alert
         )
-        
+
         alert.addTextField {
             $0.placeholder = "Enter description"
         }
-        
+
         alert.addAction(
             UIAlertAction(title: "Cancel", style: .cancel) { _ in
                 try? FileManager.default.removeItem(at: temporaryURL)
             }
         )
-        
+
         alert.addAction(
             UIAlertAction(title: "Save", style: .default) { _ in
-                let description = alert.textFields?.first?.text ?? ""
-                
+
+                let description = alert.textFields?.first?.text?
+                    .trimmingCharacters(
+                        in: .whitespacesAndNewlines
+                    ) ?? ""
+
+                guard !description.isEmpty else {
+
+                    self.showMessage(
+                        "Please enter an evidence description."
+                    )
+
+                    try? FileManager.default.removeItem(at: temporaryURL)
+                    return
+                }
+
                 self.saveEvidence(
                     fileURL: temporaryURL,
                     description: description
                 )
-                
+
                 try? FileManager.default.removeItem(at: temporaryURL)
             }
         )
-        
+
         present(alert, animated: true)
     }
 }
@@ -476,16 +1461,13 @@ extension EvidenceViewController: UIDocumentPickerDelegate {
 extension EvidenceViewController:
     UITableViewDataSource,
     UITableViewDelegate {
+
     func tableView(
         _ tableView: UITableView,
         numberOfRowsInSection section: Int
     ) -> Int {
 
-        if searchController.isActive {
-            return filteredEvidence.count
-        }
-
-        return evidenceList.count
+        return displayedEvidence.count
     }
 
     func tableView(
@@ -498,54 +1480,170 @@ extension EvidenceViewController:
             for: indexPath
         )
 
-        let evidence: EvidenceModel
-
-        if searchController.isActive {
-            evidence = filteredEvidence[indexPath.row]
-        } else {
-            evidence = evidenceList[indexPath.row]
-        }
+        let evidence = displayedEvidence[indexPath.row]
 
         var content = cell.defaultContentConfiguration()
-        
+
+        // MARK: - File Type Icon
+
         switch evidence.evidenceType {
 
         case "Image":
+
             content.image = UIImage(systemName: "photo.fill")
+            content.imageProperties.tintColor = .systemBlue
 
         case "Video":
+
             content.image = UIImage(systemName: "video.fill")
+            content.imageProperties.tintColor = .systemPurple
 
         case "PDF Document":
+
             content.image = UIImage(systemName: "doc.fill")
+            content.imageProperties.tintColor = .systemRed
 
         default:
+
             content.image = UIImage(systemName: "doc")
+            content.imageProperties.tintColor = .systemOrange
         }
 
-        content.imageProperties.tintColor = .systemBlue
         content.imageProperties.preferredSymbolConfiguration =
-            UIImage.SymbolConfiguration(pointSize: 24)
-        
-        content.text = evidence.evidenceDescription
+            UIImage.SymbolConfiguration(
+                pointSize: 25,
+                weight: .medium
+            )
+
+        // MARK: - Filename
+
+        content.text = evidence.fileName
+
+        content.textProperties.font = .systemFont(
+            ofSize: 15,
+            weight: .semibold
+        )
+
+        content.textProperties.color = .label
+
+        // MARK: - Evidence Information
 
         content.secondaryText = """
+        \(evidence.evidenceDescription)
+
         Type: \(evidence.evidenceType)
-        File: \(evidence.fileName)
+
+        Review Status: \(evidence.currentReviewStatus)
+
         SHA-256: \(evidence.sha256Hash)
         """
 
-        content.secondaryTextProperties.numberOfLines = 4
+        content.secondaryTextProperties.font = .systemFont(
+            ofSize: 12,
+            weight: .regular
+        )
+
+        content.secondaryTextProperties.color = .secondaryLabel
+        content.secondaryTextProperties.numberOfLines = 0
 
         cell.contentConfiguration = content
-        cell.accessoryType = .disclosureIndicator
+
+        // MARK: - Cell Appearance
+
+        cell.backgroundColor = .clear
+        cell.contentView.backgroundColor = .clear
+        cell.selectionStyle = .default
+
+        cell.layoutMargins = UIEdgeInsets(
+            top: 10,
+            left: 16,
+            bottom: 10,
+            right: 16
+        )
+
+        // MARK: - Review Status Color
+
+        let statusColor: UIColor
+
+        switch evidence.currentReviewStatus {
+
+        case "Pending Review":
+            statusColor = .systemOrange
+
+        case "Under Review":
+            statusColor = .systemBlue
+
+        case "Verified":
+            statusColor = .systemGreen
+
+        case "Flagged":
+            statusColor = .systemRed
+
+        default:
+            statusColor = .secondaryLabel
+        }
+
+        // MARK: - Custom Accessory View
+
+        let accessoryContainer = UIView(
+            frame: CGRect(
+                x: 0,
+                y: 0,
+                width: 38,
+                height: 24
+            )
+        )
+
+        accessoryContainer.backgroundColor = .clear
+        accessoryContainer.clipsToBounds = false
+
+        // Colored Dot
+
+        let statusDot = UIView(
+            frame: CGRect(
+                x: 2,
+                y: 7,
+                width: 10,
+                height: 10
+            )
+        )
+
+        statusDot.backgroundColor = statusColor
+        statusDot.layer.cornerRadius = 5
+        statusDot.layer.masksToBounds = true
+
+        accessoryContainer.addSubview(statusDot)
+
+        // Disclosure Arrow
+
+        let arrowImageView = UIImageView(
+            frame: CGRect(
+                x: 22,
+                y: 4,
+                width: 12,
+                height: 16
+            )
+        )
+
+        arrowImageView.image = UIImage(
+            systemName: "chevron.right"
+        )
+
+        arrowImageView.tintColor = .tertiaryLabel
+        arrowImageView.contentMode = .scaleAspectFit
+
+        accessoryContainer.addSubview(arrowImageView)
+
+        // Apply Accessory
+
+        cell.accessoryType = .none
+        cell.accessoryView = accessoryContainer
 
         return cell
     }
-    
-    // MARK: - Verify Evidence When Tapped
 
-   
+    // MARK: - Evidence Selection
+
     func tableView(
         _ tableView: UITableView,
         didSelectRowAt indexPath: IndexPath
@@ -553,15 +1651,8 @@ extension EvidenceViewController:
 
         tableView.deselectRow(at: indexPath, animated: true)
 
-        let selectedEvidence: EvidenceModel
+        let selectedEvidence = displayedEvidence[indexPath.row]
 
-        if searchController.isActive {
-            selectedEvidence = filteredEvidence[indexPath.row]
-        } else {
-            selectedEvidence = evidenceList[indexPath.row]
-        }
-
-        // Require biometric or device passcode authentication
         BiometricAuth.shared.authenticate { [weak self] success, error in
 
             guard let self = self else { return }
@@ -583,8 +1674,8 @@ extension EvidenceViewController:
                 return
             }
 
-            // Open Evidence Details after successful authentication
             let detailVC = EvidenceDetailViewController()
+
             detailVC.evidence = selectedEvidence
 
             self.navigationController?.pushViewController(
@@ -593,58 +1684,45 @@ extension EvidenceViewController:
             )
         }
     }
-
-
-    // MARK: - Verification Result Alert
-
-    private func showVerificationResult(
-        title: String,
-        message: String,
-        isVerified: Bool
-    ) {
-
-        let alert = UIAlertController(
-            title: title,
-            message: message,
-            preferredStyle: .alert
-        )
-
-        alert.addAction(
-            UIAlertAction(title: "OK", style: .default)
-        )
-
-        present(alert, animated: true)
-    }
 }
+
+// MARK: - Search
+
 extension EvidenceViewController: UISearchResultsUpdating {
 
     func updateSearchResults(
         for searchController: UISearchController
     ) {
-        let searchText = searchController.searchBar.text ?? ""
 
-        if searchText.isEmpty {
-            filteredEvidence = evidenceList
-        } else {
-            filteredEvidence = evidenceList.filter { evidence in
-                evidence.fileName.localizedCaseInsensitiveContains(searchText) ||
-                evidence.evidenceDescription.localizedCaseInsensitiveContains(searchText)
-            }
-        }
+        updateEmptyState()
 
         tableView.reloadData()
     }
+}
+
+// MARK: - Search Controller and Pickers
+
+extension EvidenceViewController {
+
     private func setupSearchController() {
+
         searchController.searchResultsUpdater = self
+
         searchController.obscuresBackgroundDuringPresentation = false
+
         searchController.searchBar.placeholder = "Search evidence..."
 
         navigationItem.searchController = searchController
+
         navigationItem.hidesSearchBarWhenScrolling = false
 
         definesPresentationContext = true
     }
+
+    // MARK: - Photo Picker
+
     private func openPhotoPicker() {
+
         var configuration = PHPickerConfiguration(
             photoLibrary: .shared()
         )
@@ -657,8 +1735,12 @@ extension EvidenceViewController: UISearchResultsUpdating {
         )
 
         picker.delegate = self
+
         present(picker, animated: true)
     }
+
+    // MARK: - Video Picker
+
     private func openVideoPicker() {
 
         var configuration = PHPickerConfiguration(
@@ -673,8 +1755,12 @@ extension EvidenceViewController: UISearchResultsUpdating {
         )
 
         picker.delegate = self
+
         present(picker, animated: true)
     }
+
+    // MARK: - Document Picker
+
     private func openDocumentPicker() {
 
         let documentPicker = UIDocumentPickerViewController(
@@ -683,29 +1769,37 @@ extension EvidenceViewController: UISearchResultsUpdating {
         )
 
         documentPicker.delegate = self
+
         documentPicker.allowsMultipleSelection = false
 
         present(documentPicker, animated: true)
     }
 }
 
+// MARK: - Location Manager
+
 extension EvidenceViewController: CLLocationManagerDelegate {
 
     func locationManagerDidChangeAuthorization(
         _ manager: CLLocationManager
     ) {
+
         switch manager.authorizationStatus {
 
         case .authorizedWhenInUse, .authorizedAlways:
+
             manager.requestLocation()
 
         case .denied, .restricted:
+
             print("Location permission denied")
 
         case .notDetermined:
+
             break
 
         @unknown default:
+
             break
         }
     }
@@ -714,9 +1808,11 @@ extension EvidenceViewController: CLLocationManagerDelegate {
         _ manager: CLLocationManager,
         didUpdateLocations locations: [CLLocation]
     ) {
+
         currentLocation = locations.last
 
         if let location = currentLocation {
+
             print("Latitude: \(location.coordinate.latitude)")
             print("Longitude: \(location.coordinate.longitude)")
             print("Accuracy: \(location.horizontalAccuracy)")
@@ -727,6 +1823,7 @@ extension EvidenceViewController: CLLocationManagerDelegate {
         _ manager: CLLocationManager,
         didFailWithError error: Error
     ) {
+
         print("Location error: \(error.localizedDescription)")
     }
 }

@@ -23,6 +23,10 @@ class EvidenceHistoryViewController: UIViewController {
 
         setupUI()
         setupConstraints()
+    }
+    
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
         loadHistory()
     }
 
