@@ -83,7 +83,7 @@ final class DashboardViewController: UIViewController {
 
         let allEvidence = allEvidenceList.count
 
-        // Count AI analysis requests
+        // Count AI Analysis Requests
 
         let allAIRequests = allEvidenceList.reduce(0) { total, evidence in
 
@@ -96,7 +96,7 @@ final class DashboardViewController: UIViewController {
             return total + requests.count
         }
 
-        // Count blockchain verification requests
+        // Count Blockchain Verification Requests
 
         let allBlockchainRequests = allEvidenceList.reduce(0) { total, evidence in
 
@@ -109,7 +109,7 @@ final class DashboardViewController: UIViewController {
             return total + requests.count
         }
 
-        // Update dashboard labels
+        // Update Dashboard Labels
 
         activeCasesValueLabel.text = "\(activeCases.count)"
         closedCasesValueLabel.text = "\(closedCases.count)"
@@ -446,39 +446,18 @@ final class DashboardViewController: UIViewController {
 
     @objc private func createCaseTapped() {
 
-        BiometricAuth.shared.authenticate { [weak self] success, error in
+        let createCaseVC = CreateCaseViewController()
 
-            guard let self = self else { return }
+        let navigationController = UINavigationController(
+            rootViewController: createCaseVC
+        )
 
-            guard success else {
+        navigationController.modalPresentationStyle = .fullScreen
 
-                let alert = UIAlertController(
-                    title: "Authentication Failed",
-                    message: error ?? "Authentication is required to create a new case.",
-                    preferredStyle: .alert
-                )
-
-                alert.addAction(
-                    UIAlertAction(title: "OK", style: .default)
-                )
-
-                self.present(alert, animated: true)
-                return
-            }
-
-            let createCaseVC = CreateCaseViewController()
-
-            let navigationController = UINavigationController(
-                rootViewController: createCaseVC
-            )
-
-            navigationController.modalPresentationStyle = .fullScreen
-
-            self.present(
-                navigationController,
-                animated: true
-            )
-        }
+        present(
+            navigationController,
+            animated: true
+        )
     }
 
     // MARK: - Profile Button
@@ -495,33 +474,12 @@ final class DashboardViewController: UIViewController {
 
     @objc private func profileTapped() {
 
-        BiometricAuth.shared.authenticate { [weak self] success, error in
+        let profileVC = ProfileViewController()
 
-            guard let self = self else { return }
-
-            guard success else {
-
-                let alert = UIAlertController(
-                    title: "Authentication Failed",
-                    message: error ?? "Authentication is required to access your profile.",
-                    preferredStyle: .alert
-                )
-
-                alert.addAction(
-                    UIAlertAction(title: "OK", style: .default)
-                )
-
-                self.present(alert, animated: true)
-                return
-            }
-
-            let profileVC = ProfileViewController()
-
-            self.navigationController?.pushViewController(
-                profileVC,
-                animated: true
-            )
-        }
+        navigationController?.pushViewController(
+            profileVC,
+            animated: true
+        )
     }
 
     // MARK: - Search Controller
@@ -641,34 +599,13 @@ extension DashboardViewController: UITableViewDelegate {
             selectedCase = cases[indexPath.row]
         }
 
-        BiometricAuth.shared.authenticate { [weak self] success, error in
+        let detailVC = CaseDetailViewController()
+        detailVC.caseDetails = selectedCase
 
-            guard let self = self else { return }
-
-            guard success else {
-
-                let alert = UIAlertController(
-                    title: "Authentication Failed",
-                    message: error ?? "Authentication is required to access case details.",
-                    preferredStyle: .alert
-                )
-
-                alert.addAction(
-                    UIAlertAction(title: "OK", style: .default)
-                )
-
-                self.present(alert, animated: true)
-                return
-            }
-
-            let detailVC = CaseDetailViewController()
-            detailVC.caseDetails = selectedCase
-
-            self.navigationController?.pushViewController(
-                detailVC,
-                animated: true
-            )
-        }
+        navigationController?.pushViewController(
+            detailVC,
+            animated: true
+        )
     }
 }
 

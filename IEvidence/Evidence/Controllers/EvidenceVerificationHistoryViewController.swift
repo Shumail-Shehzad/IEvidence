@@ -642,100 +642,63 @@ class EvidenceVerificationHistoryViewController: UIViewController {
 
     private func exportVerificationPDFTapped() {
 
-        authenticateForExport { [weak self] in
+        guard let fileURL =
+            EvidenceVerificationReportGenerator.shared.generateReport(
+                caseNumber: caseNumber,
+                records: verificationRecords
+            ) else {
 
-            guard let self = self else { return }
+            showExportAlert(
+                title: "Export Failed",
+                message: "The verification history PDF could not be generated."
+            )
 
-            guard let fileURL =
-                EvidenceVerificationReportGenerator.shared.generateReport(
-                    caseNumber: self.caseNumber,
-                    records: self.verificationRecords
-                ) else {
-
-                self.showExportAlert(
-                    title: "Export Failed",
-                    message: "The verification history PDF could not be generated."
-                )
-
-                return
-            }
-
-            self.openPDFPreview(fileURL)
+            return
         }
+
+        openPDFPreview(fileURL)
     }
 
     // MARK: - Export Statistics PDF
 
     private func exportStatisticsPDFTapped() {
 
-        authenticateForExport { [weak self] in
+        let total = verificationRecords.count
 
-            guard let self = self else { return }
+        let verified = verificationRecords.filter {
+            $0.action == "Evidence Integrity Verified"
+        }.count
 
-            let total = self.verificationRecords.count
+        let failed = verificationRecords.filter {
+            $0.action == "Evidence Integrity Verification Failed"
+        }.count
 
-            let verified = self.verificationRecords.filter {
-                $0.action == "Evidence Integrity Verified"
-            }.count
+        let successRate: Double
 
-            let failed = self.verificationRecords.filter {
-                $0.action == "Evidence Integrity Verification Failed"
-            }.count
-
-            let successRate: Double
-
-            if total > 0 {
-                successRate = (Double(verified) / Double(total)) * 100
-            } else {
-                successRate = 0
-            }
-
-            guard let fileURL =
-                EvidenceVerificationStatisticsReportGenerator.shared.generateReport(
-                    caseNumber: self.caseNumber,
-                    totalRecords: total,
-                    verifiedRecords: verified,
-                    failedRecords: failed,
-                    successRate: successRate
-                ) else {
-
-                self.showExportAlert(
-                    title: "Export Failed",
-                    message: "The verification statistics PDF could not be generated."
-                )
-
-                return
-            }
-
-            self.openPDFPreview(fileURL)
+        if total > 0 {
+            successRate = (Double(verified) / Double(total)) * 100
+        } else {
+            successRate = 0
         }
-    }
 
-    // MARK: - Biometric Authentication
+        guard let fileURL =
+            EvidenceVerificationStatisticsReportGenerator.shared.generateReport(
+                caseNumber: caseNumber,
+                totalRecords: total,
+                verifiedRecords: verified,
+                failedRecords: failed,
+                successRate: successRate
+            ) else {
 
-    private func authenticateForExport(
-        completion: @escaping () -> Void
-    ) {
+            showExportAlert(
+                title: "Export Failed",
+                message: "The verification statistics PDF could not be generated."
+            )
 
-        BiometricAuth.shared.authenticate { [weak self] success, error in
-
-            DispatchQueue.main.async {
-
-                guard let self = self else { return }
-
-                guard success else {
-
-                    self.showExportAlert(
-                        title: "Authentication Failed",
-                        message: error ?? "Authentication is required to export this report."
-                    )
-
-                    return
-                }
-
-                completion()
-            }
+            return
         }
+
+        openPDFPreview(fileURL)
     }
 
     // MARK: - Open PDF Preview

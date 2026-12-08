@@ -11,12 +11,10 @@ final class BlockchainVerificationViewController: UIViewController {
 
     private let scrollView = UIScrollView()
     private let contentStack = UIStackView()
-
     private let hashLabel = UILabel()
     private let statusLabel = UILabel()
     private let transactionLabel = UILabel()
     private let blockNumberLabel = UILabel()
-
     private let verifyButton = UIButton(type: .system)
 
     // MARK: - View Lifecycle
@@ -99,7 +97,6 @@ final class BlockchainVerificationViewController: UIViewController {
         // Heading
 
         let headingLabel = UILabel()
-
         headingLabel.text = "Blockchain Verification"
         headingLabel.font = .boldSystemFont(ofSize: 25)
         headingLabel.textAlignment = .center
@@ -138,10 +135,8 @@ final class BlockchainVerificationViewController: UIViewController {
         )
 
         verifyButton.titleLabel?.font = .boldSystemFont(ofSize: 16)
-
         verifyButton.backgroundColor = .systemBlue
         verifyButton.tintColor = .white
-
         verifyButton.layer.cornerRadius = 12
 
         verifyButton.heightAnchor.constraint(
@@ -207,12 +202,10 @@ final class BlockchainVerificationViewController: UIViewController {
     ) -> UIView {
 
         let container = UIView()
-
         container.backgroundColor = .secondarySystemBackground
         container.layer.cornerRadius = 12
 
         let titleLabel = UILabel()
-
         titleLabel.text = title
         titleLabel.font = .boldSystemFont(ofSize: 15)
         titleLabel.textColor = .secondaryLabel
@@ -263,7 +256,6 @@ final class BlockchainVerificationViewController: UIViewController {
         guard let evidence = evidence else {
 
             hashLabel.text = "Evidence information unavailable."
-
             statusLabel.text = "Unavailable"
             transactionLabel.text = "Not available"
             blockNumberLabel.text = "Not available"
@@ -313,8 +305,11 @@ final class BlockchainVerificationViewController: UIViewController {
                 showBlockchainAlert(
                     title: "Integrity Check Failed",
                     message: """
+
                     Evidence integrity verification failed.
+
                     No blockchain request was recorded.
+
                     """
                 )
 
@@ -328,20 +323,26 @@ final class BlockchainVerificationViewController: UIViewController {
                 action: "Blockchain Verification Requested",
                 performedBy: "Investigator",
                 details: """
+
                 Investigator requested blockchain verification.
+
                 Evidence integrity check passed locally.
+
                 The blockchain backend is not connected yet, so no blockchain transaction was submitted.
+
                 """
             )
 
             showBlockchainAlert(
                 title: "Request Recorded",
                 message: """
+
                 Evidence integrity verified successfully.
 
                 Your blockchain verification request has been recorded in the local Chain of Custody history.
 
                 No blockchain transaction has been submitted because the blockchain backend is not connected yet.
+
                 """
             )
 
@@ -358,46 +359,23 @@ final class BlockchainVerificationViewController: UIViewController {
 
     @objc private func historyTapped() {
 
-        BiometricAuth.shared.authenticate { [weak self] success, error in
+        guard let evidence = evidence else {
 
-            guard let self = self else { return }
-
-            guard success else {
-
-                let alert = UIAlertController(
-                    title: "Authentication Failed",
-                    message: error ?? "Authentication is required.",
-                    preferredStyle: .alert
-                )
-
-                alert.addAction(
-                    UIAlertAction(title: "OK", style: .default)
-                )
-
-                self.present(alert, animated: true)
-
-                return
-            }
-
-            guard let evidence = self.evidence else {
-
-                self.showBlockchainAlert(
-                    title: "Evidence Unavailable",
-                    message: "Evidence information could not be found."
-                )
-
-                return
-            }
-
-            let historyVC = BlockchainHistoryViewController()
-
-            historyVC.evidence = evidence
-
-            self.navigationController?.pushViewController(
-                historyVC,
-                animated: true
+            showBlockchainAlert(
+                title: "Evidence Unavailable",
+                message: "Evidence information could not be found."
             )
+
+            return
         }
+
+        let historyVC = BlockchainHistoryViewController()
+        historyVC.evidence = evidence
+
+        navigationController?.pushViewController(
+            historyVC,
+            animated: true
+        )
     }
 
     // MARK: - Alert

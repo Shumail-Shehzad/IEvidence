@@ -11,13 +11,10 @@ final class AIAnalysisViewController: UIViewController {
 
     private let scrollView = UIScrollView()
     private let contentStack = UIStackView()
-
     private let titleLabel = UILabel()
     private let evidenceLabel = UILabel()
     private let statusLabel = UILabel()
-
     private let analyzeButton = UIButton(type: .system)
-
     private let resultLabel = UILabel()
 
     // MARK: - View Lifecycle
@@ -47,39 +44,21 @@ final class AIAnalysisViewController: UIViewController {
 
     @objc private func historyTapped() {
 
-        BiometricAuth.shared.authenticate { [weak self] success, error in
-
-            guard let self = self else { return }
-
-            guard success else {
-
-                let alert = UIAlertController(
-                    title: "Authentication Required",
-                    message: error ?? "Authentication failed.",
-                    preferredStyle: .alert
-                )
-
-                alert.addAction(
-                    UIAlertAction(title: "OK", style: .default)
-                )
-
-                self.present(alert, animated: true)
-                return
-            }
-
-            guard let evidence = self.evidence else {
-                return
-            }
-
-            let historyVC = AIAnalysisHistoryViewController()
-
-            historyVC.evidence = evidence
-
-            self.navigationController?.pushViewController(
-                historyVC,
-                animated: true
+        guard let evidence = evidence else {
+            showMessage(
+                title: "Evidence Missing",
+                message: "No evidence is currently selected."
             )
+            return
         }
+
+        let historyVC = AIAnalysisHistoryViewController()
+        historyVC.evidence = evidence
+
+        navigationController?.pushViewController(
+            historyVC,
+            animated: true
+        )
     }
 
     // MARK: - UI Setup
@@ -89,7 +68,6 @@ final class AIAnalysisViewController: UIViewController {
         // Scroll View
 
         scrollView.translatesAutoresizingMaskIntoConstraints = false
-
         view.addSubview(scrollView)
 
         // Content Stack
@@ -151,34 +129,26 @@ final class AIAnalysisViewController: UIViewController {
         // Heading
 
         titleLabel.text = "AI-Assisted Analysis"
-
         titleLabel.font = .boldSystemFont(ofSize: 25)
-
         titleLabel.textColor = .label
         titleLabel.numberOfLines = 0
 
         // Evidence Information
 
         evidenceLabel.font = .systemFont(ofSize: 15)
-
         evidenceLabel.numberOfLines = 0
-
         evidenceLabel.backgroundColor = .secondarySystemGroupedBackground
-
         evidenceLabel.layer.cornerRadius = 12
         evidenceLabel.clipsToBounds = true
-
         evidenceLabel.textColor = .label
 
         // Status
 
         statusLabel.text = "AI Service Not Connected"
-
         statusLabel.font = .systemFont(
             ofSize: 15,
             weight: .medium
         )
-
         statusLabel.textColor = .systemOrange
 
         // Analyze Button
@@ -189,11 +159,8 @@ final class AIAnalysisViewController: UIViewController {
         )
 
         analyzeButton.titleLabel?.font = .boldSystemFont(ofSize: 17)
-
         analyzeButton.backgroundColor = .systemBlue
-
         analyzeButton.setTitleColor(.white, for: .normal)
-
         analyzeButton.layer.cornerRadius = 12
 
         analyzeButton.heightAnchor.constraint(
@@ -221,14 +188,10 @@ final class AIAnalysisViewController: UIViewController {
         """
 
         resultLabel.font = .systemFont(ofSize: 15)
-
         resultLabel.numberOfLines = 0
-
         resultLabel.backgroundColor = .secondarySystemGroupedBackground
-
         resultLabel.layer.cornerRadius = 12
         resultLabel.clipsToBounds = true
-
         resultLabel.textColor = .secondaryLabel
 
         // Add Components

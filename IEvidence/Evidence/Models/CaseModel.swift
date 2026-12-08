@@ -1,3 +1,4 @@
+
 import Foundation
 
 struct CaseModel: Codable {
@@ -8,5 +9,6 @@ struct CaseModel: Codable {
     let crimeType: String
     let caseDescription: String
     let incidentDate: Date
-    let status: String
+    var status: String
+
 }

@@ -1,3 +1,4 @@
+
 import UIKit
 import PhotosUI
 import UniformTypeIdentifiers
@@ -56,42 +57,27 @@ class EvidenceViewController: UIViewController {
         searchResultsController: nil
     )
 
-    // Main Table View
-
     private let tableView = UITableView()
-
-    // Table Header
 
     private let headerView = UIView()
     private let headerStack = UIStackView()
 
-    // Summary
-
     private let summaryLabel = PaddedLabel()
-
     private let emptyLabel = UILabel()
-
-    // Verify All Button
 
     private let verifyAllButton = UIButton(type: .system)
 
     private var isVerifyingAll = false
 
-    // Evidence Type Filter
-
     private let filterControl = UISegmentedControl(
         items: ["All", "Images", "Videos", "PDFs", "Other"]
     )
-
-    // Review Status Filter
 
     private let reviewFilterLabel = UILabel()
 
     private let reviewFilterControl = UISegmentedControl(
         items: ["All", "Pending", "In Review", "Verified", "Flagged"]
     )
-
-    // Sorting
 
     private let sortControl = UISegmentedControl(
         items: ["Newest", "Oldest", "A–Z", "Z–A", "Type"]
@@ -100,16 +86,23 @@ class EvidenceViewController: UIViewController {
     private let sortLabel = UILabel()
 
     private var selectedFilterIndex = 0
-
     private var selectedReviewFilterIndex = 0
-
     private var selectedSortIndex = 0
 
-    // Location
+    // MARK: - Location Properties
 
     private let locationManager = CLLocationManager()
 
     private var currentLocation: CLLocation?
+
+    private var pendingLocationCompletion:
+        ((CLLocation?, String?) -> Void)?
+
+    private var locationRequestID: UUID?
+
+    private var locationTimeoutWorkItem: DispatchWorkItem?
+
+    private let locationRequestTimeout: TimeInterval = 20
 
     // MARK: - Filtered and Sorted Evidence
 
@@ -117,30 +110,24 @@ class EvidenceViewController: UIViewController {
 
         var results = evidenceList
 
-        // Evidence Type Filter
-
         switch selectedFilterIndex {
 
         case 1:
-
             results = results.filter {
                 $0.evidenceType == "Image"
             }
 
         case 2:
-
             results = results.filter {
                 $0.evidenceType == "Video"
             }
 
         case 3:
-
             results = results.filter {
                 $0.evidenceType == "PDF Document"
             }
 
         case 4:
-
             results = results.filter {
                 $0.evidenceType != "Image" &&
                 $0.evidenceType != "Video" &&
@@ -151,30 +138,24 @@ class EvidenceViewController: UIViewController {
             break
         }
 
-        // Review Status Filter
-
         switch selectedReviewFilterIndex {
 
         case 1:
-
             results = results.filter {
                 $0.currentReviewStatus == "Pending Review"
             }
 
         case 2:
-
             results = results.filter {
                 $0.currentReviewStatus == "Under Review"
             }
 
         case 3:
-
             results = results.filter {
                 $0.currentReviewStatus == "Verified"
             }
 
         case 4:
-
             results = results.filter {
                 $0.currentReviewStatus == "Flagged"
             }
@@ -182,8 +163,6 @@ class EvidenceViewController: UIViewController {
         default:
             break
         }
-
-        // Search Filter
 
         if searchController.isActive {
 
@@ -194,32 +173,25 @@ class EvidenceViewController: UIViewController {
                 results = results.filter { evidence in
 
                     evidence.fileName.localizedCaseInsensitiveContains(searchText) ||
-
                     evidence.evidenceDescription.localizedCaseInsensitiveContains(searchText) ||
-
                     evidence.currentReviewStatus.localizedCaseInsensitiveContains(searchText)
                 }
             }
         }
 
-        // Sorting
-
         switch selectedSortIndex {
 
         case 0:
-
             results.sort {
                 $0.dateCollected > $1.dateCollected
             }
 
         case 1:
-
             results.sort {
                 $0.dateCollected < $1.dateCollected
             }
 
         case 2:
-
             results.sort {
                 $0.fileName.localizedCaseInsensitiveCompare(
                     $1.fileName
@@ -227,7 +199,6 @@ class EvidenceViewController: UIViewController {
             }
 
         case 3:
-
             results.sort {
                 $0.fileName.localizedCaseInsensitiveCompare(
                     $1.fileName
@@ -235,7 +206,6 @@ class EvidenceViewController: UIViewController {
             }
 
         case 4:
-
             results.sort {
 
                 let typeComparison = $0.evidenceType.localizedCaseInsensitiveCompare(
@@ -283,6 +253,11 @@ class EvidenceViewController: UIViewController {
         updateTableHeaderHeight()
     }
 
+    deinit {
+        locationTimeoutWorkItem?.cancel()
+        locationManager.stopUpdatingLocation()
+    }
+
     // MARK: - Screen Setup
 
     private func setupScreen() {
@@ -304,6 +279,7 @@ class EvidenceViewController: UIViewController {
             target: self,
             action: #selector(historyTapped)
         )
+
         let verificationButton = UIBarButtonItem(
             title: "Verification",
             style: .plain,
@@ -326,14 +302,124 @@ class EvidenceViewController: UIViewController {
 
         locationManager.desiredAccuracy = kCLLocationAccuracyBest
 
+        locationManager.distanceFilter = kCLDistanceFilterNone
+
+        locationManager.activityType = .other
+
         locationManager.requestWhenInUseAuthorization()
+    }
+
+    // MARK: - Request Fresh Location
+
+    private func requestLocationForEvidence(
+        completion: @escaping (CLLocation?, String?) -> Void
+    ) {
+
+        guard pendingLocationCompletion == nil else {
+            completion(
+                nil,
+                "A location request is already in progress."
+            )
+            return
+        }
+
+        currentLocation = nil
+
+        pendingLocationCompletion = completion
+
+        locationRequestID = UUID()
+
+        switch locationManager.authorizationStatus {
+
+        case .authorizedWhenInUse, .authorizedAlways:
+            startFreshLocationRequest()
+
+        case .notDetermined:
+            locationManager.requestWhenInUseAuthorization()
+
+        case .denied:
+            finishLocationRequest(
+                location: nil,
+                errorMessage: "Location permission is denied. Please allow location access in your iPhone Settings."
+            )
+
+        case .restricted:
+            finishLocationRequest(
+                location: nil,
+                errorMessage: "Location access is restricted on this device."
+            )
+
+        @unknown default:
+            finishLocationRequest(
+                location: nil,
+                errorMessage: "Location permission could not be determined."
+            )
+        }
+    }
+
+    // MARK: - Start Fresh Location Request
+
+    private func startFreshLocationRequest() {
+
+        guard pendingLocationCompletion != nil else {
+            return
+        }
+
+        guard locationManager.authorizationStatus == .authorizedWhenInUse ||
+              locationManager.authorizationStatus == .authorizedAlways else {
+            return
+        }
+
+        locationTimeoutWorkItem?.cancel()
+
+        let requestID = locationRequestID
+
+        let timeoutWorkItem = DispatchWorkItem { [weak self] in
+
+            guard let self = self,
+                  self.locationRequestID == requestID else {
+                return
+            }
+
+            self.finishLocationRequest(
+                location: nil,
+                errorMessage: "GPS could not provide a location within 20 seconds. Please try again or save without location."
+            )
+        }
+
+        locationTimeoutWorkItem = timeoutWorkItem
+
+        DispatchQueue.main.asyncAfter(
+            deadline: .now() + locationRequestTimeout,
+            execute: timeoutWorkItem
+        )
+
+        locationManager.requestLocation()
+    }
+
+    // MARK: - Finish Location Request
+
+    private func finishLocationRequest(
+        location: CLLocation?,
+        errorMessage: String?
+    ) {
+
+        locationTimeoutWorkItem?.cancel()
+        locationTimeoutWorkItem = nil
+
+        let completion = pendingLocationCompletion
+
+        pendingLocationCompletion = nil
+        locationRequestID = nil
+
+        currentLocation = location
+
+        completion?(location, errorMessage)
     }
 
     // MARK: - UI Setup
 
     private func setupUI() {
-
-        // MARK: Table View
 
         tableView.translatesAutoresizingMaskIntoConstraints = false
 
@@ -346,13 +432,11 @@ class EvidenceViewController: UIViewController {
         )
 
         tableView.backgroundColor = .clear
-
         tableView.separatorStyle = .singleLine
         tableView.separatorColor = .separator
 
         tableView.rowHeight = UITableView.automaticDimension
         tableView.estimatedRowHeight = 145
-
         tableView.isScrollEnabled = true
 
         tableView.contentInset = UIEdgeInsets(
@@ -369,7 +453,6 @@ class EvidenceViewController: UIViewController {
         headerView.backgroundColor = .systemGroupedBackground
 
         headerStack.translatesAutoresizingMaskIntoConstraints = false
-
         headerStack.axis = .vertical
         headerStack.spacing = 12
         headerStack.alignment = .fill
@@ -402,7 +485,6 @@ class EvidenceViewController: UIViewController {
         // MARK: Evidence Summary
 
         summaryLabel.numberOfLines = 0
-
         summaryLabel.textAlignment = .left
 
         summaryLabel.font = .systemFont(
@@ -411,9 +493,7 @@ class EvidenceViewController: UIViewController {
         )
 
         summaryLabel.textColor = .label
-
-        summaryLabel.backgroundColor =
-            .secondarySystemGroupedBackground
+        summaryLabel.backgroundColor = .secondarySystemGroupedBackground
 
         summaryLabel.layer.cornerRadius = 12
         summaryLabel.layer.masksToBounds = true
@@ -584,19 +664,12 @@ class EvidenceViewController: UIViewController {
         // MARK: Empty State
 
         emptyLabel.text = "No evidence added yet."
-
         emptyLabel.textColor = .secondaryLabel
-
         emptyLabel.textAlignment = .center
-
         emptyLabel.font = .systemFont(ofSize: 16)
-
         emptyLabel.numberOfLines = 0
 
         tableView.backgroundView = emptyLabel
-
-        // Set Header
-
         tableView.tableHeaderView = headerView
     }
 
@@ -674,7 +747,6 @@ class EvidenceViewController: UIViewController {
         )
 
         updateEvidenceSummary()
-
         updateEmptyState()
 
         tableView.reloadData()
@@ -691,8 +763,6 @@ class EvidenceViewController: UIViewController {
 
         let totalCount = evidenceList.count
 
-        // MARK: Evidence Type Counts
-
         let imageCount = evidenceList.filter {
             $0.evidenceType == "Image"
         }.count
@@ -706,8 +776,6 @@ class EvidenceViewController: UIViewController {
         }.count
 
         let otherCount = totalCount - imageCount - videoCount - pdfCount
-
-        // MARK: Review Status Counts
 
         let pendingCount = evidenceList.filter {
             $0.currentReviewStatus == "Pending Review"
@@ -724,8 +792,6 @@ class EvidenceViewController: UIViewController {
         let flaggedCount = evidenceList.filter {
             $0.currentReviewStatus == "Flagged"
         }.count
-
-        // MARK: Integrity Verification History
 
         let caseRecords = ChainOfCustodyStorage.shared
             .fetchRecords(forCaseNumber: caseNumber)
@@ -745,9 +811,7 @@ class EvidenceViewController: UIViewController {
                 continue
             }
 
-            // Keep only the latest verification result per evidence.
             if latestVerificationStatus[record.evidenceID] == nil {
-
                 latestVerificationStatus[record.evidenceID] = record.action
             }
         }
@@ -764,8 +828,6 @@ class EvidenceViewController: UIViewController {
             0,
             totalCount - latestVerificationStatus.count
         )
-
-        // MARK: Final Summary
 
         summaryLabel.text = """
 
@@ -799,7 +861,6 @@ class EvidenceViewController: UIViewController {
 
         """
     }
-
 
     // MARK: - Empty State
 
@@ -835,7 +896,6 @@ class EvidenceViewController: UIViewController {
         selectedFilterIndex = filterControl.selectedSegmentIndex
 
         updateEmptyState()
-
         tableView.reloadData()
     }
 
@@ -847,7 +907,6 @@ class EvidenceViewController: UIViewController {
             reviewFilterControl.selectedSegmentIndex
 
         updateEmptyState()
-
         tableView.reloadData()
     }
 
@@ -858,7 +917,6 @@ class EvidenceViewController: UIViewController {
         selectedSortIndex = sortControl.selectedSegmentIndex
 
         updateEmptyState()
-
         tableView.reloadData()
     }
 
@@ -866,28 +924,14 @@ class EvidenceViewController: UIViewController {
 
     @objc private func historyTapped() {
 
-        BiometricAuth.shared.authenticate { [weak self] success, error in
+        let historyVC = EvidenceHistoryViewController()
 
-            guard let self = self else { return }
+        historyVC.caseNumber = caseNumber
 
-            guard success else {
-
-                self.showMessage(
-                    error ?? "Authentication is required to access evidence history."
-                )
-
-                return
-            }
-
-            let historyVC = EvidenceHistoryViewController()
-
-            historyVC.caseNumber = self.caseNumber
-
-            self.navigationController?.pushViewController(
-                historyVC,
-                animated: true
-            )
-        }
+        navigationController?.pushViewController(
+            historyVC,
+            animated: true
+        )
     }
 
     // MARK: - Verify All Evidence
@@ -907,23 +951,7 @@ class EvidenceViewController: UIViewController {
             return
         }
 
-        BiometricAuth.shared.authenticate { [weak self] success, error in
-
-            guard let self = self else {
-                return
-            }
-
-            guard success else {
-
-                self.showMessage(
-                    error ?? "Authentication is required to verify evidence."
-                )
-
-                return
-            }
-
-            self.startBulkIntegrityVerification()
-        }
+        startBulkIntegrityVerification()
     }
 
     // MARK: - Start Bulk Verification
@@ -942,7 +970,6 @@ class EvidenceViewController: UIViewController {
         }
 
         isVerifyingAll = true
-
         verifyAllButton.isEnabled = false
 
         var configuration = verifyAllButton.configuration
@@ -1007,7 +1034,6 @@ class EvidenceViewController: UIViewController {
             DispatchQueue.main.async {
 
                 self.isVerifyingAll = false
-
                 self.verifyAllButton.isEnabled = true
 
                 var configuration = self.verifyAllButton.configuration
@@ -1133,9 +1159,7 @@ class EvidenceViewController: UIViewController {
         )
 
         alert.addTextField { textField in
-
-            textField.placeholder =
-                "Example: Photograph of recovered item"
+            textField.placeholder = "Example: Photograph of recovered item"
         }
 
         alert.addAction(
@@ -1148,13 +1172,16 @@ class EvidenceViewController: UIViewController {
             UIAlertAction(title: "Save Evidence", style: .default) {
                 [weak self] _ in
 
-                guard let self = self else { return }
+                guard let self = self else {
+                    try? FileManager.default.removeItem(at: fileURL)
+                    return
+                }
 
                 let description = alert.textFields?.first?.text?
                     .trimmingCharacters(
                         in: .whitespacesAndNewlines
                     ) ?? ""
-                
+
                 guard !description.isEmpty else {
 
                     try? FileManager.default.removeItem(at: fileURL)
@@ -1170,8 +1197,6 @@ class EvidenceViewController: UIViewController {
                     fileURL: fileURL,
                     description: description
                 )
-
-                try? FileManager.default.removeItem(at: fileURL)
             }
         )
 
@@ -1185,9 +1210,95 @@ class EvidenceViewController: UIViewController {
         description: String
     ) {
 
-        do {
+        requestLocationForEvidence { [weak self] location, errorMessage in
 
-            let location = currentLocation
+            guard let self = self else {
+                try? FileManager.default.removeItem(at: fileURL)
+                return
+            }
+
+            if let location = location {
+
+                self.performEvidenceImport(
+                    fileURL: fileURL,
+                    description: description,
+                    location: location
+                )
+
+            } else {
+
+                self.showLocationUnavailableAlert(
+                    fileURL: fileURL,
+                    description: description,
+                    message: errorMessage ?? "The current location could not be obtained."
+                )
+            }
+        }
+    }
+
+    // MARK: - Location Unavailable Alert
+
+    private func showLocationUnavailableAlert(
+        fileURL: URL,
+        description: String,
+        message: String
+    ) {
+
+        let alert = UIAlertController(
+            title: "GPS Location Unavailable",
+            message: """
+            \(message)
+
+            You can retry the location request or save this evidence without GPS coordinates.
+            """,
+            preferredStyle: .alert
+        )
+
+        alert.addAction(
+            UIAlertAction(title: "Retry GPS", style: .default) {
+                [weak self] _ in
+
+                self?.saveEvidence(
+                    fileURL: fileURL,
+                    description: description
+                )
+            }
+        )
+
+        alert.addAction(
+            UIAlertAction(title: "Save Without Location", style: .default) {
+                [weak self] _ in
+
+                self?.performEvidenceImport(
+                    fileURL: fileURL,
+                    description: description,
+                    location: nil
+                )
+            }
+        )
+
+        alert.addAction(
+            UIAlertAction(title: "Cancel", style: .cancel) { _ in
+                try? FileManager.default.removeItem(at: fileURL)
+            }
+        )
+
+        present(alert, animated: true)
+    }
+
+    // MARK: - Import Evidence With Location
+
+    private func performEvidenceImport(
+        fileURL: URL,
+        description: String,
+        location: CLLocation?
+    ) {
+
+        defer {
+            try? FileManager.default.removeItem(at: fileURL)
+        }
+
+        do {
 
             let evidence = try EvidenceStorage.shared.importEvidenceFile(
                 from: fileURL,
@@ -1202,16 +1313,42 @@ class EvidenceViewController: UIViewController {
                 evidence: evidence,
                 action: "Evidence Added",
                 performedBy: "Investigator",
-                details: "Evidence was imported into the case."
+                details: location == nil
+                    ? "Evidence was imported into the case without GPS coordinates because location was unavailable."
+                    : "Evidence was imported into the case with GPS coordinates."
             )
 
             print("Evidence hash: \(evidence.sha256Hash)")
 
+            if let location = location {
+
+                print("GPS Latitude: \(location.coordinate.latitude)")
+                print("GPS Longitude: \(location.coordinate.longitude)")
+                print("GPS Accuracy: \(location.horizontalAccuracy) meters")
+            }
+
             loadEvidence()
 
-            showMessage(
-                "Evidence imported and SHA-256 hash generated."
-            )
+            if let location = location {
+
+                showMessage(
+                    """
+                    Evidence imported successfully.
+
+                    GPS coordinates captured:
+                    \(location.coordinate.latitude),
+                    \(location.coordinate.longitude)
+
+                    Accuracy: \(Int(location.horizontalAccuracy)) meters
+                    """
+                )
+
+            } else {
+
+                showMessage(
+                    "Evidence imported successfully, but GPS coordinates were not saved."
+                )
+            }
 
         } catch {
 
@@ -1237,32 +1374,19 @@ class EvidenceViewController: UIViewController {
 
         present(alert, animated: true)
     }
+
     // MARK: - Verification History
 
     @objc private func verificationHistoryTapped() {
 
-        BiometricAuth.shared.authenticate { [weak self] success, error in
+        let historyVC = EvidenceVerificationHistoryViewController()
 
-            guard let self = self else { return }
+        historyVC.caseNumber = caseNumber
 
-            guard success else {
-
-                self.showMessage(
-                    error ?? "Authentication is required to access verification history."
-                )
-
-                return
-            }
-
-            let historyVC = EvidenceVerificationHistoryViewController()
-
-            historyVC.caseNumber = self.caseNumber
-
-            self.navigationController?.pushViewController(
-                historyVC,
-                animated: true
-            )
-        }
+        navigationController?.pushViewController(
+            historyVC,
+            animated: true
+        )
     }
 }
 
@@ -1447,8 +1571,6 @@ extension EvidenceViewController: UIDocumentPickerDelegate {
                     fileURL: temporaryURL,
                     description: description
                 )
-
-                try? FileManager.default.removeItem(at: temporaryURL)
             }
         )
 
@@ -1484,27 +1606,21 @@ extension EvidenceViewController:
 
         var content = cell.defaultContentConfiguration()
 
-        // MARK: - File Type Icon
-
         switch evidence.evidenceType {
 
         case "Image":
-
             content.image = UIImage(systemName: "photo.fill")
             content.imageProperties.tintColor = .systemBlue
 
         case "Video":
-
             content.image = UIImage(systemName: "video.fill")
             content.imageProperties.tintColor = .systemPurple
 
         case "PDF Document":
-
             content.image = UIImage(systemName: "doc.fill")
             content.imageProperties.tintColor = .systemRed
 
         default:
-
             content.image = UIImage(systemName: "doc")
             content.imageProperties.tintColor = .systemOrange
         }
@@ -1515,8 +1631,6 @@ extension EvidenceViewController:
                 weight: .medium
             )
 
-        // MARK: - Filename
-
         content.text = evidence.fileName
 
         content.textProperties.font = .systemFont(
@@ -1525,8 +1639,6 @@ extension EvidenceViewController:
         )
 
         content.textProperties.color = .label
-
-        // MARK: - Evidence Information
 
         content.secondaryText = """
         \(evidence.evidenceDescription)
@@ -1548,8 +1660,6 @@ extension EvidenceViewController:
 
         cell.contentConfiguration = content
 
-        // MARK: - Cell Appearance
-
         cell.backgroundColor = .clear
         cell.contentView.backgroundColor = .clear
         cell.selectionStyle = .default
@@ -1560,8 +1670,6 @@ extension EvidenceViewController:
             bottom: 10,
             right: 16
         )
-
-        // MARK: - Review Status Color
 
         let statusColor: UIColor
 
@@ -1583,8 +1691,6 @@ extension EvidenceViewController:
             statusColor = .secondaryLabel
         }
 
-        // MARK: - Custom Accessory View
-
         let accessoryContainer = UIView(
             frame: CGRect(
                 x: 0,
@@ -1596,8 +1702,6 @@ extension EvidenceViewController:
 
         accessoryContainer.backgroundColor = .clear
         accessoryContainer.clipsToBounds = false
-
-        // Colored Dot
 
         let statusDot = UIView(
             frame: CGRect(
@@ -1613,8 +1717,6 @@ extension EvidenceViewController:
         statusDot.layer.masksToBounds = true
 
         accessoryContainer.addSubview(statusDot)
-
-        // Disclosure Arrow
 
         let arrowImageView = UIImageView(
             frame: CGRect(
@@ -1633,8 +1735,6 @@ extension EvidenceViewController:
         arrowImageView.contentMode = .scaleAspectFit
 
         accessoryContainer.addSubview(arrowImageView)
-
-        // Apply Accessory
 
         cell.accessoryType = .none
         cell.accessoryView = accessoryContainer
@@ -1695,7 +1795,6 @@ extension EvidenceViewController: UISearchResultsUpdating {
     ) {
 
         updateEmptyState()
-
         tableView.reloadData()
     }
 }
@@ -1769,14 +1868,13 @@ extension EvidenceViewController {
         )
 
         documentPicker.delegate = self
-
         documentPicker.allowsMultipleSelection = false
 
         present(documentPicker, animated: true)
     }
 }
 
-// MARK: - Location Manager
+// MARK: - Location Manager Delegate
 
 extension EvidenceViewController: CLLocationManagerDelegate {
 
@@ -1788,18 +1886,36 @@ extension EvidenceViewController: CLLocationManagerDelegate {
 
         case .authorizedWhenInUse, .authorizedAlways:
 
-            manager.requestLocation()
+            if pendingLocationCompletion != nil {
+                startFreshLocationRequest()
+            }
 
-        case .denied, .restricted:
+        case .denied:
+
+            if pendingLocationCompletion != nil {
+
+                finishLocationRequest(
+                    location: nil,
+                    errorMessage: "Location permission is denied. Please enable it in Settings."
+                )
+            }
 
             print("Location permission denied")
 
-        case .notDetermined:
+        case .restricted:
 
+            if pendingLocationCompletion != nil {
+
+                finishLocationRequest(
+                    location: nil,
+                    errorMessage: "Location access is restricted on this device."
+                )
+            }
+
+        case .notDetermined:
             break
 
         @unknown default:
-
             break
         }
     }
@@ -1809,14 +1925,41 @@ extension EvidenceViewController: CLLocationManagerDelegate {
         didUpdateLocations locations: [CLLocation]
     ) {
 
-        currentLocation = locations.last
-
-        if let location = currentLocation {
-
-            print("Latitude: \(location.coordinate.latitude)")
-            print("Longitude: \(location.coordinate.longitude)")
-            print("Accuracy: \(location.horizontalAccuracy)")
+        guard pendingLocationCompletion != nil else {
+            return
         }
+
+        let now = Date()
+
+        let validLocation = locations.last { location in
+
+            let locationAge = now.timeIntervalSince(
+                location.timestamp
+            )
+
+            return location.horizontalAccuracy >= 0 &&
+                   locationAge >= -5 &&
+                   locationAge <= 30
+        }
+
+        guard let location = validLocation else {
+
+            finishLocationRequest(
+                location: nil,
+                errorMessage: "The GPS returned an outdated or invalid location. Please retry."
+            )
+
+            return
+        }
+
+        print("GPS Latitude: \(location.coordinate.latitude)")
+        print("GPS Longitude: \(location.coordinate.longitude)")
+        print("GPS Accuracy: \(location.horizontalAccuracy) meters")
+
+        finishLocationRequest(
+            location: location,
+            errorMessage: nil
+        )
     }
 
     func locationManager(
@@ -1825,5 +1968,10 @@ extension EvidenceViewController: CLLocationManagerDelegate {
     ) {
 
         print("Location error: \(error.localizedDescription)")
+
+        finishLocationRequest(
+            location: nil,
+            errorMessage: error.localizedDescription
+        )
     }
 }

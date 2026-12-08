@@ -154,6 +154,8 @@ final class EvidenceVerificationReportsViewController: UIViewController {
         title = "Verification Reports"
         view.backgroundColor = .systemGroupedBackground
 
+        // Keep the navigation Back button beside the Select button.
+        navigationItem.leftItemsSupplementBackButton = true
         setupSearchController()
         setupSortMenu()
         setupSelectionButton()

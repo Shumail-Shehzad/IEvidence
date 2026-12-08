@@ -78,8 +78,6 @@ class EvidenceDetailViewController: UIViewController {
         detailsLabel.clipsToBounds = true
         detailsLabel.translatesAutoresizingMaskIntoConstraints = false
 
-        // Review Status Button
-
         reviewStatusButton.setTitle(
             "Update Review Status",
             for: .normal
@@ -94,8 +92,6 @@ class EvidenceDetailViewController: UIViewController {
             for: .touchUpInside
         )
 
-        // Verify Button
-
         verifyButton.setTitle("Verify Integrity", for: .normal)
         verifyButton.backgroundColor = .systemGreen
         verifyButton.setTitleColor(.white, for: .normal)
@@ -105,8 +101,6 @@ class EvidenceDetailViewController: UIViewController {
             action: #selector(verifyTapped),
             for: .touchUpInside
         )
-
-        // Share Button
 
         shareButton.setTitle("Share / Export Evidence", for: .normal)
         shareButton.backgroundColor = .systemBlue
@@ -118,7 +112,81 @@ class EvidenceDetailViewController: UIViewController {
             for: .touchUpInside
         )
 
-        // Main Stack View
+        previewButton.setTitle("Preview Evidence", for: .normal)
+        previewButton.titleLabel?.font = .boldSystemFont(ofSize: 16)
+        previewButton.backgroundColor = .systemBlue
+        previewButton.setTitleColor(.white, for: .normal)
+        previewButton.layer.cornerRadius = 10
+        previewButton.addTarget(
+            self,
+            action: #selector(previewTapped),
+            for: .touchUpInside
+        )
+
+        copyHashButton.setTitle("Copy SHA-256 Hash", for: .normal)
+        copyHashButton.titleLabel?.font = .boldSystemFont(ofSize: 16)
+        copyHashButton.backgroundColor = .systemIndigo
+        copyHashButton.setTitleColor(.white, for: .normal)
+        copyHashButton.layer.cornerRadius = 10
+        copyHashButton.addTarget(
+            self,
+            action: #selector(copyHashTapped),
+            for: .touchUpInside
+        )
+
+        integrityStatusLabel.font = .boldSystemFont(ofSize: 16)
+        integrityStatusLabel.textAlignment = .center
+        integrityStatusLabel.text = "Integrity: Not Checked"
+        integrityStatusLabel.textColor = .secondaryLabel
+        integrityStatusLabel.numberOfLines = 0
+        integrityStatusLabel.backgroundColor = .secondarySystemGroupedBackground
+        integrityStatusLabel.layer.cornerRadius = 10
+        integrityStatusLabel.clipsToBounds = true
+        integrityStatusLabel.translatesAutoresizingMaskIntoConstraints = false
+
+        qrCodeButton.setTitle("Generate QR Code", for: .normal)
+        qrCodeButton.titleLabel?.font = .boldSystemFont(ofSize: 16)
+        qrCodeButton.backgroundColor = .systemTeal
+        qrCodeButton.setTitleColor(.white, for: .normal)
+        qrCodeButton.layer.cornerRadius = 10
+        qrCodeButton.addTarget(
+            self,
+            action: #selector(qrCodeTapped),
+            for: .touchUpInside
+        )
+
+        scanQRButton.setTitle("Scan QR Code", for: .normal)
+        scanQRButton.titleLabel?.font = .boldSystemFont(ofSize: 16)
+        scanQRButton.backgroundColor = .systemOrange
+        scanQRButton.setTitleColor(.white, for: .normal)
+        scanQRButton.layer.cornerRadius = 10
+        scanQRButton.addTarget(
+            self,
+            action: #selector(scanQRTapped),
+            for: .touchUpInside
+        )
+
+        viewLocationButton.setTitle("View Location on Map", for: .normal)
+        viewLocationButton.titleLabel?.font = .boldSystemFont(ofSize: 16)
+        viewLocationButton.backgroundColor = .systemGreen
+        viewLocationButton.setTitleColor(.white, for: .normal)
+        viewLocationButton.layer.cornerRadius = 10
+        viewLocationButton.addTarget(
+            self,
+            action: #selector(viewLocationTapped),
+            for: .touchUpInside
+        )
+
+        copyLocationButton.setTitle("Copy GPS Coordinates", for: .normal)
+        copyLocationButton.titleLabel?.font = .boldSystemFont(ofSize: 16)
+        copyLocationButton.backgroundColor = .systemIndigo
+        copyLocationButton.setTitleColor(.white, for: .normal)
+        copyLocationButton.layer.cornerRadius = 10
+        copyLocationButton.addTarget(
+            self,
+            action: #selector(copyLocationTapped),
+            for: .touchUpInside
+        )
 
         let stackView = UIStackView(
             arrangedSubviews: [
@@ -142,8 +210,6 @@ class EvidenceDetailViewController: UIViewController {
 
         contentView.addSubview(stackView)
 
-        // Scroll View Constraints
-
         NSLayoutConstraint.activate([
 
             scrollView.topAnchor.constraint(
@@ -158,8 +224,6 @@ class EvidenceDetailViewController: UIViewController {
             scrollView.bottomAnchor.constraint(
                 equalTo: view.safeAreaLayoutGuide.bottomAnchor
             ),
-
-            // Content View
 
             contentView.topAnchor.constraint(
                 equalTo: scrollView.contentLayoutGuide.topAnchor
@@ -176,8 +240,6 @@ class EvidenceDetailViewController: UIViewController {
             contentView.widthAnchor.constraint(
                 equalTo: scrollView.frameLayoutGuide.widthAnchor
             ),
-
-            // Stack View
 
             stackView.topAnchor.constraint(
                 equalTo: contentView.topAnchor,
@@ -196,8 +258,6 @@ class EvidenceDetailViewController: UIViewController {
                 constant: -25
             ),
 
-            // Button Heights
-
             reviewStatusButton.heightAnchor.constraint(equalToConstant: 50),
             previewButton.heightAnchor.constraint(equalToConstant: 50),
             copyHashButton.heightAnchor.constraint(equalToConstant: 50),
@@ -212,163 +272,51 @@ class EvidenceDetailViewController: UIViewController {
                 greaterThanOrEqualToConstant: 45
             )
         ])
-
-        // Preview Button
-
-        previewButton.setTitle("Preview Evidence", for: .normal)
-        previewButton.titleLabel?.font = .boldSystemFont(ofSize: 16)
-        previewButton.backgroundColor = .systemBlue
-        previewButton.setTitleColor(.white, for: .normal)
-        previewButton.layer.cornerRadius = 10
-
-        previewButton.addTarget(
-            self,
-            action: #selector(previewTapped),
-            for: .touchUpInside
-        )
-
-        // Copy Hash Button
-
-        copyHashButton.setTitle("Copy SHA-256 Hash", for: .normal)
-        copyHashButton.titleLabel?.font = .boldSystemFont(ofSize: 16)
-        copyHashButton.backgroundColor = .systemIndigo
-        copyHashButton.setTitleColor(.white, for: .normal)
-        copyHashButton.layer.cornerRadius = 10
-
-        copyHashButton.addTarget(
-            self,
-            action: #selector(copyHashTapped),
-            for: .touchUpInside
-        )
-
-        // Integrity Status
-
-        integrityStatusLabel.font = .boldSystemFont(ofSize: 16)
-        integrityStatusLabel.textAlignment = .center
-        integrityStatusLabel.text = "Integrity: Not Checked"
-        integrityStatusLabel.textColor = .secondaryLabel
-        integrityStatusLabel.numberOfLines = 0
-        integrityStatusLabel.backgroundColor = .secondarySystemGroupedBackground
-        integrityStatusLabel.layer.cornerRadius = 10
-        integrityStatusLabel.clipsToBounds = true
-        integrityStatusLabel.translatesAutoresizingMaskIntoConstraints = false
-
-        // QR Code Button
-
-        qrCodeButton.setTitle("Generate QR Code", for: .normal)
-        qrCodeButton.titleLabel?.font = .boldSystemFont(ofSize: 16)
-        qrCodeButton.backgroundColor = .systemTeal
-        qrCodeButton.setTitleColor(.white, for: .normal)
-        qrCodeButton.layer.cornerRadius = 10
-
-        qrCodeButton.addTarget(
-            self,
-            action: #selector(qrCodeTapped),
-            for: .touchUpInside
-        )
-
-        // Scan QR Button
-
-        scanQRButton.setTitle("Scan QR Code", for: .normal)
-        scanQRButton.titleLabel?.font = .boldSystemFont(ofSize: 16)
-        scanQRButton.backgroundColor = .systemOrange
-        scanQRButton.setTitleColor(.white, for: .normal)
-        scanQRButton.layer.cornerRadius = 10
-
-        scanQRButton.addTarget(
-            self,
-            action: #selector(scanQRTapped),
-            for: .touchUpInside
-        )
-
-        // View Location Button
-
-        viewLocationButton.setTitle("View Location on Map", for: .normal)
-        viewLocationButton.titleLabel?.font = .boldSystemFont(ofSize: 16)
-        viewLocationButton.backgroundColor = .systemGreen
-        viewLocationButton.setTitleColor(.white, for: .normal)
-        viewLocationButton.layer.cornerRadius = 10
-
-        viewLocationButton.addTarget(
-            self,
-            action: #selector(viewLocationTapped),
-            for: .touchUpInside
-        )
-
-        // Copy Location Button
-
-        copyLocationButton.setTitle("Copy GPS Coordinates", for: .normal)
-        copyLocationButton.titleLabel?.font = .boldSystemFont(ofSize: 16)
-        copyLocationButton.backgroundColor = .systemIndigo
-        copyLocationButton.setTitleColor(.white, for: .normal)
-        copyLocationButton.layer.cornerRadius = 10
-
-        copyLocationButton.addTarget(
-            self,
-            action: #selector(copyLocationTapped),
-            for: .touchUpInside
-        )
     }
 
     // MARK: - Update Review Status
 
     @objc private func updateReviewStatusTapped() {
 
-        BiometricAuth.shared.authenticate { [weak self] success, error in
+        let alert = UIAlertController(
+            title: "Update Review Status",
+            message: "Select the new review status for this evidence.",
+            preferredStyle: .actionSheet
+        )
 
-            guard let self = self else { return }
+        let statuses = [
+            "Pending Review",
+            "Under Review",
+            "Verified",
+            "Flagged"
+        ]
 
-            guard success else {
-
-                self.showAlert(
-                    title: "Authentication Failed",
-                    message: error ?? "Authentication is required to update the evidence review status."
-                )
-
-                return
-            }
-
-            let alert = UIAlertController(
-                title: "Update Review Status",
-                message: "Select the new review status for this evidence.",
-                preferredStyle: .actionSheet
-            )
-
-            let statuses = [
-                "Pending Review",
-                "Under Review",
-                "Verified",
-                "Flagged"
-            ]
-
-            for status in statuses {
-
-                alert.addAction(
-                    UIAlertAction(
-                        title: status,
-                        style: .default
-                    ) { _ in
-
-                        self.saveReviewStatus(status)
-                    }
-                )
-            }
+        for status in statuses {
 
             alert.addAction(
                 UIAlertAction(
-                    title: "Cancel",
-                    style: .cancel
-                )
+                    title: status,
+                    style: .default
+                ) { [weak self] _ in
+
+                    self?.saveReviewStatus(status)
+                }
             )
-
-            if let popover = alert.popoverPresentationController {
-
-                popover.sourceView = self.reviewStatusButton
-                popover.sourceRect = self.reviewStatusButton.bounds
-            }
-
-            self.present(alert, animated: true)
         }
+
+        alert.addAction(
+            UIAlertAction(
+                title: "Cancel",
+                style: .cancel
+            )
+        )
+
+        if let popover = alert.popoverPresentationController {
+            popover.sourceView = reviewStatusButton
+            popover.sourceRect = reviewStatusButton.bounds
+        }
+
+        present(alert, animated: true)
     }
 
     private func saveReviewStatus(_ status: String) {
@@ -382,11 +330,7 @@ class EvidenceDetailViewController: UIViewController {
                 status: status
             )
 
-            // Update the current evidence object
-
             evidence.reviewStatus = status
-
-            // Record status change in Chain of Custody
 
             ChainOfCustodyStorage.shared.recordEvent(
                 evidence: evidence,
@@ -394,8 +338,6 @@ class EvidenceDetailViewController: UIViewController {
                 performedBy: "Investigator",
                 details: "Review status changed from \(previousStatus) to \(status)."
             )
-
-            // Refresh evidence details
 
             displayEvidenceDetails()
 
@@ -440,8 +382,6 @@ class EvidenceDetailViewController: UIViewController {
         formatter.timeStyle = .medium
         formatter.timeZone = .current
 
-        // File Size
-
         let fileURL = EvidenceStorage.shared.fileURL(for: evidence)
 
         var fileSizeText = "Unavailable"
@@ -455,8 +395,6 @@ class EvidenceDetailViewController: UIViewController {
 
             fileSizeText = String(format: "%.2f MB", fileSizeInMB)
         }
-
-        // GPS Information
 
         var locationText = "GPS Location: Not Available"
 
@@ -474,19 +412,13 @@ class EvidenceDetailViewController: UIViewController {
             """
         }
 
-        // Device Information
-
         let deviceText = """
         Device Name: \(evidence.deviceName ?? "Not Available")
         iOS Version: \(evidence.iOSVersion ?? "Not Available")
         App Version: \(evidence.appVersion ?? "Not Available")
         """
 
-        // Evidence Review Status
-
         let reviewStatus = evidence.currentReviewStatus
-
-        // AI Analysis Status
 
         let aiHistory = ChainOfCustodyStorage.shared
             .fetchRecords(for: evidence.id)
@@ -509,8 +441,6 @@ class EvidenceDetailViewController: UIViewController {
 
             aiStatusText = "Not Requested"
         }
-
-        // Blockchain Verification Status
 
         let blockchainHistory = ChainOfCustodyStorage.shared
             .fetchRecords(for: evidence.id)
@@ -536,8 +466,6 @@ class EvidenceDetailViewController: UIViewController {
 
             blockchainStatusText = "Not Requested"
         }
-
-        // Display All Evidence Information
 
         detailsLabel.text = """
 
@@ -602,12 +530,9 @@ class EvidenceDetailViewController: UIViewController {
             )
 
             if isValid {
-
                 integrityStatusLabel.text = "✓ Integrity: Verified"
                 integrityStatusLabel.textColor = .systemGreen
-
             } else {
-
                 integrityStatusLabel.text = "✕ Integrity: Check Failed"
                 integrityStatusLabel.textColor = .systemRed
             }
@@ -655,12 +580,10 @@ class EvidenceDetailViewController: UIViewController {
             guard let self = self else { return }
 
             guard success else {
-
                 self.showAlert(
                     title: "Authentication Required",
                     message: error ?? "Authentication failed. Evidence export is blocked."
                 )
-
                 return
             }
 
@@ -706,16 +629,12 @@ class EvidenceDetailViewController: UIViewController {
                 )
 
                 if let popover = activityVC.popoverPresentationController {
-
                     popover.sourceView = self.shareButton
                     popover.sourceRect = self.shareButton.bounds
                 }
 
                 activityVC.completionWithItemsHandler = {
-                    activityType,
-                    completed,
-                    returnedItems,
-                    error in
+                    _, completed, _, error in
 
                     let action = completed
                         ? "Evidence Export Completed"
@@ -734,9 +653,7 @@ class EvidenceDetailViewController: UIViewController {
                     )
 
                     if let url = self.decryptedShareURL {
-
                         try? FileManager.default.removeItem(at: url)
-
                         self.decryptedShareURL = nil
                     }
                 }
@@ -779,12 +696,10 @@ class EvidenceDetailViewController: UIViewController {
             guard let self = self else { return }
 
             guard success else {
-
                 self.showAlert(
                     title: "Authentication Required",
                     message: error ?? "Authentication failed. Evidence preview is blocked."
                 )
-
                 return
             }
 
@@ -831,7 +746,6 @@ class EvidenceDetailViewController: UIViewController {
                 )
 
                 let previewController = QLPreviewController()
-
                 previewController.dataSource = self
                 previewController.delegate = self
 
@@ -854,175 +768,131 @@ class EvidenceDetailViewController: UIViewController {
 
     @objc private func copyHashTapped() {
 
-        BiometricAuth.shared.authenticate { [weak self] success, error in
+        UIPasteboard.general.string = evidence.sha256Hash
 
-            guard let self = self else { return }
+        ChainOfCustodyStorage.shared.recordEvent(
+            evidence: evidence,
+            action: "Evidence Hash Copied",
+            performedBy: "Investigator",
+            details: "SHA-256 hash copied to clipboard."
+        )
 
-            guard success else {
-
-                self.showAlert(
-                    title: "Authentication Failed",
-                    message: error ?? "Authentication is required to copy the evidence hash."
-                )
-
-                return
-            }
-
-            UIPasteboard.general.string = self.evidence.sha256Hash
-
-            ChainOfCustodyStorage.shared.recordEvent(
-                evidence: self.evidence,
-                action: "Evidence Hash Copied",
-                performedBy: "Investigator",
-                details: "SHA-256 hash copied to clipboard."
-            )
-
-            self.showAlert(
-                title: "Hash Copied",
-                message: "SHA-256 hash copied successfully."
-            )
-        }
+        showAlert(
+            title: "Hash Copied",
+            message: "SHA-256 hash copied successfully."
+        )
     }
 
     // MARK: - Generate QR Code
 
     @objc private func qrCodeTapped() {
 
-        BiometricAuth.shared.authenticate { [weak self] success, error in
+        let qrData = """
+        iEvidence Evidence Reference
 
-            guard let self = self else { return }
+        Evidence ID: \(evidence.id)
+        SHA-256 Hash: \(evidence.sha256Hash)
+        """
 
-            guard success else {
-
-                self.showAlert(
-                    title: "Authentication Failed",
-                    message: error ?? "You are not authorized to generate the QR code."
-                )
-
-                return
-            }
-
-            let qrData = """
-            iEvidence Evidence Reference
-
-            Evidence ID: \(self.evidence.id)
-            SHA-256 Hash: \(self.evidence.sha256Hash)
-            """
-
-            guard let data = qrData.data(using: .utf8) else {
-
-                self.showAlert(
-                    title: "QR Code Error",
-                    message: "Could not prepare QR code data."
-                )
-
-                return
-            }
-
-            self.qrFilter.message = data
-            self.qrFilter.correctionLevel = "H"
-
-            guard let outputImage = self.qrFilter.outputImage,
-                  let cgImage = self.context.createCGImage(
-                    outputImage,
-                    from: outputImage.extent
-                  ) else {
-
-                self.showAlert(
-                    title: "QR Code Error",
-                    message: "Could not generate QR code."
-                )
-
-                return
-            }
-
-            let qrImage = UIImage(cgImage: cgImage)
-
-            self.generatedQRImage = qrImage
-
-            ChainOfCustodyStorage.shared.recordEvent(
-                evidence: self.evidence,
-                action: "Evidence QR Code Generated",
-                performedBy: "Investigator",
-                details: "QR code generated containing evidence ID, case number, and SHA-256 hash."
+        guard let data = qrData.data(using: .utf8) else {
+            showAlert(
+                title: "QR Code Error",
+                message: "Could not prepare QR code data."
             )
-
-            let imageViewController = UIViewController()
-
-            imageViewController.title = "Evidence QR Code"
-            imageViewController.view.backgroundColor = .systemBackground
-
-            let imageView = UIImageView(image: qrImage)
-
-            imageView.translatesAutoresizingMaskIntoConstraints = false
-            imageView.contentMode = .scaleAspectFit
-
-            let shareButton = UIButton(type: .system)
-
-            shareButton.setTitle("Share QR Code", for: .normal)
-            shareButton.titleLabel?.font = .boldSystemFont(ofSize: 16)
-            shareButton.backgroundColor = .systemBlue
-            shareButton.setTitleColor(.white, for: .normal)
-            shareButton.layer.cornerRadius = 10
-            shareButton.translatesAutoresizingMaskIntoConstraints = false
-
-            shareButton.addTarget(
-                self,
-                action: #selector(self.shareQRCodeTapped),
-                for: .touchUpInside
-            )
-
-            imageViewController.view.addSubview(shareButton)
-            imageViewController.view.addSubview(imageView)
-
-            NSLayoutConstraint.activate([
-
-                imageView.centerXAnchor.constraint(
-                    equalTo: imageViewController.view.centerXAnchor
-                ),
-
-                imageView.centerYAnchor.constraint(
-                    equalTo: imageViewController.view.centerYAnchor
-                ),
-
-                imageView.widthAnchor.constraint(
-                    equalTo: imageViewController.view.widthAnchor,
-                    multiplier: 0.7
-                ),
-
-                imageView.heightAnchor.constraint(
-                    equalTo: imageView.widthAnchor
-                ),
-
-                shareButton.centerXAnchor.constraint(
-                    equalTo: imageViewController.view.centerXAnchor
-                ),
-
-                shareButton.topAnchor.constraint(
-                    equalTo: imageView.bottomAnchor,
-                    constant: 30
-                ),
-
-                shareButton.leadingAnchor.constraint(
-                    equalTo: imageViewController.view.leadingAnchor,
-                    constant: 30
-                ),
-
-                shareButton.trailingAnchor.constraint(
-                    equalTo: imageViewController.view.trailingAnchor,
-                    constant: -30
-                ),
-
-                shareButton.heightAnchor.constraint(
-                    equalToConstant: 50
-                )
-            ])
-
-            self.navigationController?.pushViewController(
-                imageViewController,
-                animated: true
-            )
+            return
         }
+
+        qrFilter.message = data
+        qrFilter.correctionLevel = "H"
+
+        guard let outputImage = qrFilter.outputImage,
+              let cgImage = context.createCGImage(
+                outputImage,
+                from: outputImage.extent
+              ) else {
+
+            showAlert(
+                title: "QR Code Error",
+                message: "Could not generate QR code."
+            )
+            return
+        }
+
+        let qrImage = UIImage(cgImage: cgImage)
+        generatedQRImage = qrImage
+
+        ChainOfCustodyStorage.shared.recordEvent(
+            evidence: evidence,
+            action: "Evidence QR Code Generated",
+            performedBy: "Investigator",
+            details: "QR code generated containing evidence ID, case number, and SHA-256 hash."
+        )
+
+        let imageViewController = UIViewController()
+        imageViewController.title = "Evidence QR Code"
+        imageViewController.view.backgroundColor = .systemBackground
+
+        let imageView = UIImageView(image: qrImage)
+        imageView.translatesAutoresizingMaskIntoConstraints = false
+        imageView.contentMode = .scaleAspectFit
+
+        let qrShareButton = UIButton(type: .system)
+        qrShareButton.setTitle("Share QR Code", for: .normal)
+        qrShareButton.titleLabel?.font = .boldSystemFont(ofSize: 16)
+        qrShareButton.backgroundColor = .systemBlue
+        qrShareButton.setTitleColor(.white, for: .normal)
+        qrShareButton.layer.cornerRadius = 10
+        qrShareButton.translatesAutoresizingMaskIntoConstraints = false
+
+        qrShareButton.addTarget(
+            self,
+            action: #selector(shareQRCodeTapped),
+            for: .touchUpInside
+        )
+
+        imageViewController.view.addSubview(qrShareButton)
+        imageViewController.view.addSubview(imageView)
+
+        NSLayoutConstraint.activate([
+
+            imageView.centerXAnchor.constraint(
+                equalTo: imageViewController.view.centerXAnchor
+            ),
+            imageView.centerYAnchor.constraint(
+                equalTo: imageViewController.view.centerYAnchor
+            ),
+            imageView.widthAnchor.constraint(
+                equalTo: imageViewController.view.widthAnchor,
+                multiplier: 0.7
+            ),
+            imageView.heightAnchor.constraint(
+                equalTo: imageView.widthAnchor
+            ),
+
+            qrShareButton.centerXAnchor.constraint(
+                equalTo: imageViewController.view.centerXAnchor
+            ),
+            qrShareButton.topAnchor.constraint(
+                equalTo: imageView.bottomAnchor,
+                constant: 30
+            ),
+            qrShareButton.leadingAnchor.constraint(
+                equalTo: imageViewController.view.leadingAnchor,
+                constant: 30
+            ),
+            qrShareButton.trailingAnchor.constraint(
+                equalTo: imageViewController.view.trailingAnchor,
+                constant: -30
+            ),
+            qrShareButton.heightAnchor.constraint(
+                equalToConstant: 50
+            )
+        ])
+
+        navigationController?.pushViewController(
+            imageViewController,
+            animated: true
+        )
     }
 
     // MARK: - Share QR Code
@@ -1030,12 +900,10 @@ class EvidenceDetailViewController: UIViewController {
     @objc private func shareQRCodeTapped() {
 
         guard let qrImage = generatedQRImage else {
-
             showAlert(
                 title: "QR Code Not Found",
                 message: "Please generate the QR code first."
             )
-
             return
         }
 
@@ -1044,12 +912,10 @@ class EvidenceDetailViewController: UIViewController {
             guard let self = self else { return }
 
             guard success else {
-
                 self.showAlert(
                     title: "Authentication Failed",
                     message: error ?? "Authentication is required to share the QR code."
                 )
-
                 return
             }
 
@@ -1059,9 +925,7 @@ class EvidenceDetailViewController: UIViewController {
             )
 
             if let popover = activityVC.popoverPresentationController {
-
                 popover.sourceView = self.view
-
                 popover.sourceRect = CGRect(
                     x: self.view.bounds.midX,
                     y: self.view.bounds.midY,
@@ -1098,7 +962,19 @@ class EvidenceDetailViewController: UIViewController {
                 title: "Location Unavailable",
                 message: "GPS coordinates are not available for this evidence."
             )
+            return
+        }
 
+        let coordinate = CLLocationCoordinate2D(
+            latitude: latitude,
+            longitude: longitude
+        )
+
+        guard CLLocationCoordinate2DIsValid(coordinate) else {
+            showAlert(
+                title: "Invalid Location",
+                message: "The saved GPS coordinates are invalid."
+            )
             return
         }
 
@@ -1107,69 +983,15 @@ class EvidenceDetailViewController: UIViewController {
             guard let self = self else { return }
 
             guard success else {
-
                 self.showAlert(
                     title: "Authentication Failed",
                     message: error ?? "Authentication is required to view the evidence location."
                 )
-
                 return
             }
 
-            let mapVC = UIViewController()
-
-            mapVC.title = "Evidence Location"
-            mapVC.view.backgroundColor = .systemBackground
-
-            let mapView = MKMapView()
-
-            mapView.translatesAutoresizingMaskIntoConstraints = false
-
-            mapVC.view.addSubview(mapView)
-
-            NSLayoutConstraint.activate([
-
-                mapView.topAnchor.constraint(
-                    equalTo: mapVC.view.safeAreaLayoutGuide.topAnchor
-                ),
-
-                mapView.leadingAnchor.constraint(
-                    equalTo: mapVC.view.leadingAnchor
-                ),
-
-                mapView.trailingAnchor.constraint(
-                    equalTo: mapVC.view.trailingAnchor
-                ),
-
-                mapView.bottomAnchor.constraint(
-                    equalTo: mapVC.view.bottomAnchor
-                )
-            ])
-
-            let coordinate = CLLocationCoordinate2D(
-                latitude: latitude,
-                longitude: longitude
-            )
-
-            let annotation = MKPointAnnotation()
-
-            annotation.coordinate = coordinate
-
-            annotation.subtitle = """
-            Accuracy: \(self.evidence.horizontalAccuracy ?? 0) meters
-            """
-
-            annotation.title = "Evidence Collection Location"
-
-            mapView.addAnnotation(annotation)
-
-            let region = MKCoordinateRegion(
-                center: coordinate,
-                latitudinalMeters: 500,
-                longitudinalMeters: 500
-            )
-
-            mapView.setRegion(region, animated: false)
+            let mapVC = EvidenceLocationMapViewController()
+            mapVC.evidence = self.evidence
 
             self.navigationController?.pushViewController(
                 mapVC,
@@ -1189,7 +1011,6 @@ class EvidenceDetailViewController: UIViewController {
                 title: "Location Unavailable",
                 message: "GPS coordinates are not available."
             )
-
             return
         }
 
@@ -1198,12 +1019,10 @@ class EvidenceDetailViewController: UIViewController {
             guard let self = self else { return }
 
             guard success else {
-
                 self.showAlert(
                     title: "Authentication Failed",
                     message: error ?? "Authentication is required to copy GPS coordinates."
                 )
-
                 return
             }
 
@@ -1239,12 +1058,10 @@ class EvidenceDetailViewController: UIViewController {
             guard let self = self else { return }
 
             guard success else {
-
                 self.showAlert(
                     title: "Authentication Failed",
                     message: error ?? "Authentication is required."
                 )
-
                 return
             }
 
@@ -1255,17 +1072,14 @@ class EvidenceDetailViewController: UIViewController {
                 )
 
                 guard isValid else {
-
                     self.showAlert(
                         title: "Integrity Check Failed",
                         message: "Evidence cannot be analyzed because its integrity check failed."
                     )
-
                     return
                 }
 
                 let analysisVC = AIAnalysisViewController()
-
                 analysisVC.evidence = self.evidence
 
                 self.navigationController?.pushViewController(
@@ -1287,53 +1101,284 @@ class EvidenceDetailViewController: UIViewController {
 
     @objc private func blockchainTapped() {
 
-        BiometricAuth.shared.authenticate { [weak self] success, error in
+        do {
 
-            guard let self = self else { return }
+            let isValid = try EvidenceStorage.shared.verifyIntegrity(
+                of: evidence
+            )
 
-            guard success else {
-
-                self.showAlert(
-                    title: "Authentication Failed",
-                    message: error ?? "Authentication is required."
+            guard isValid else {
+                showAlert(
+                    title: "Integrity Check Failed",
+                    message: "This evidence cannot be checked because its integrity verification failed."
                 )
-
                 return
             }
 
-            do {
+            let blockchainVC = BlockchainVerificationViewController()
+            blockchainVC.evidence = evidence
 
-                let isValid = try EvidenceStorage.shared.verifyIntegrity(
-                    of: self.evidence
-                )
+            navigationController?.pushViewController(
+                blockchainVC,
+                animated: true
+            )
 
-                guard isValid else {
+        } catch {
 
-                    self.showAlert(
-                        title: "Integrity Check Failed",
-                        message: "This evidence cannot be checked because its integrity verification failed."
-                    )
+            showAlert(
+                title: "Verification Error",
+                message: error.localizedDescription
+            )
+        }
+    }
+}
 
-                    return
-                }
+// MARK: - Evidence Location Map
 
-                let blockchainVC = BlockchainVerificationViewController()
+final class EvidenceLocationMapViewController: UIViewController {
 
-                blockchainVC.evidence = self.evidence
+    var evidence: EvidenceModel!
 
-                self.navigationController?.pushViewController(
-                    blockchainVC,
-                    animated: true
-                )
+    private let mapView = MKMapView()
+    private let moreOptionsButton = UIButton(type: .system)
 
-            } catch {
+    override func viewDidLoad() {
+        super.viewDidLoad()
 
-                self.showAlert(
-                    title: "Verification Error",
-                    message: error.localizedDescription
+        setupMap()
+        setupMoreOptionsButton()
+    }
+
+    // MARK: - Map Setup
+
+    private func setupMap() {
+
+        title = "Evidence Location"
+        view.backgroundColor = .systemBackground
+
+        mapView.translatesAutoresizingMaskIntoConstraints = false
+
+        view.addSubview(mapView)
+
+        NSLayoutConstraint.activate([
+
+            mapView.topAnchor.constraint(
+                equalTo: view.safeAreaLayoutGuide.topAnchor
+            ),
+            mapView.leadingAnchor.constraint(
+                equalTo: view.leadingAnchor
+            ),
+            mapView.trailingAnchor.constraint(
+                equalTo: view.trailingAnchor
+            ),
+            mapView.bottomAnchor.constraint(
+                equalTo: view.bottomAnchor
+            )
+        ])
+
+        guard let latitude = evidence.latitude,
+              let longitude = evidence.longitude else {
+            return
+        }
+
+        let coordinate = CLLocationCoordinate2D(
+            latitude: latitude,
+            longitude: longitude
+        )
+
+        let annotation = MKPointAnnotation()
+        annotation.coordinate = coordinate
+        annotation.title = "Evidence Collection Location"
+        annotation.subtitle = """
+        Accuracy: \(evidence.horizontalAccuracy ?? 0) meters
+        """
+
+        mapView.addAnnotation(annotation)
+
+        let region = MKCoordinateRegion(
+            center: coordinate,
+            latitudinalMeters: 500,
+            longitudinalMeters: 500
+        )
+
+        mapView.setRegion(region, animated: false)
+    }
+
+    // MARK: - Three-Dot Button
+
+    private func setupMoreOptionsButton() {
+
+        moreOptionsButton.translatesAutoresizingMaskIntoConstraints = false
+
+        moreOptionsButton.setImage(
+            UIImage(systemName: "ellipsis"),
+            for: .normal
+        )
+
+        moreOptionsButton.tintColor = .label
+        moreOptionsButton.backgroundColor = .systemBackground
+
+        moreOptionsButton.layer.cornerRadius = 26
+        moreOptionsButton.layer.shadowColor = UIColor.black.cgColor
+        moreOptionsButton.layer.shadowOpacity = 0.2
+        moreOptionsButton.layer.shadowOffset = CGSize(width: 0, height: 2)
+        moreOptionsButton.layer.shadowRadius = 4
+
+        moreOptionsButton.accessibilityLabel = "More location options"
+
+        moreOptionsButton.addTarget(
+            self,
+            action: #selector(moreOptionsTapped),
+            for: .touchUpInside
+        )
+
+        view.addSubview(moreOptionsButton)
+
+        NSLayoutConstraint.activate([
+
+            moreOptionsButton.trailingAnchor.constraint(
+                equalTo: view.safeAreaLayoutGuide.trailingAnchor,
+                constant: -20
+            ),
+
+            moreOptionsButton.bottomAnchor.constraint(
+                equalTo: view.safeAreaLayoutGuide.bottomAnchor,
+                constant: -15
+            ),
+
+            moreOptionsButton.widthAnchor.constraint(
+                equalToConstant: 52
+            ),
+
+            moreOptionsButton.heightAnchor.constraint(
+                equalToConstant: 52
+            )
+        ])
+    }
+
+    // MARK: - Show Google Maps Options
+
+    @objc private func moreOptionsTapped() {
+
+        let alert = UIAlertController(
+            title: "Evidence Location",
+            message: "Choose where to open this location.",
+            preferredStyle: .actionSheet
+        )
+
+        alert.addAction(
+            UIAlertAction(
+                title: "Open in Google Maps",
+                style: .default
+            ) { [weak self] _ in
+
+                self?.openInGoogleMaps()
+            }
+        )
+
+        alert.addAction(
+            UIAlertAction(
+                title: "Cancel",
+                style: .cancel
+            )
+        )
+
+        if let popover = alert.popoverPresentationController {
+            popover.sourceView = moreOptionsButton
+            popover.sourceRect = moreOptionsButton.bounds
+        }
+
+        present(alert, animated: true)
+    }
+
+    // MARK: - Open in Google Maps
+
+    private func openInGoogleMaps() {
+
+        guard let latitude = evidence.latitude,
+              let longitude = evidence.longitude else {
+
+            showMapAlert(
+                title: "Location Unavailable",
+                message: "GPS coordinates are not available."
+            )
+            return
+        }
+
+        let coordinate = CLLocationCoordinate2D(
+            latitude: latitude,
+            longitude: longitude
+        )
+
+        guard CLLocationCoordinate2DIsValid(coordinate) else {
+
+            showMapAlert(
+                title: "Invalid Location",
+                message: "The saved GPS coordinates are invalid."
+            )
+            return
+        }
+
+        var components = URLComponents(
+            string: "https://www.google.com/maps/search/"
+        )
+
+        components?.queryItems = [
+            URLQueryItem(name: "api", value: "1"),
+            URLQueryItem(
+                name: "query",
+                value: "\(latitude),\(longitude)"
+            )
+        ]
+
+        guard let url = components?.url else {
+
+            showMapAlert(
+                title: "Google Maps Error",
+                message: "Could not prepare the Google Maps link."
+            )
+            return
+        }
+
+        ChainOfCustodyStorage.shared.recordEvent(
+            evidence: evidence,
+            action: "Evidence Location Opened in Google Maps",
+            performedBy: "Investigator",
+            details: "Saved evidence GPS coordinates opened in Google Maps."
+        )
+
+        UIApplication.shared.open(
+            url,
+            options: [:]
+        ) { [weak self] success in
+
+            if !success {
+                self?.showMapAlert(
+                    title: "Unable to Open Maps",
+                    message: "Google Maps could not be opened. Please try again."
                 )
             }
         }
+    }
+
+    // MARK: - Map Alert
+
+    private func showMapAlert(
+        title: String,
+        message: String
+    ) {
+
+        let alert = UIAlertController(
+            title: title,
+            message: message,
+            preferredStyle: .alert
+        )
+
+        alert.addAction(
+            UIAlertAction(title: "OK", style: .default)
+        )
+
+        present(alert, animated: true)
     }
 }
 
@@ -1361,9 +1406,7 @@ extension EvidenceDetailViewController: QLPreviewControllerDataSource, QLPreview
     ) {
 
         if let url = decryptedPreviewURL {
-
             try? FileManager.default.removeItem(at: url)
-
             decryptedPreviewURL = nil
         }
     }

@@ -12,9 +12,11 @@ final class AIAnalysisHistoryViewController: UIViewController {
     private var historyRecords: [ChainOfCustodyModel] = []
 
     private let dateFormatter: DateFormatter = {
+
         let formatter = DateFormatter()
         formatter.dateStyle = .medium
         formatter.timeStyle = .short
+
         return formatter
     }()
 
@@ -40,7 +42,6 @@ final class AIAnalysisHistoryViewController: UIViewController {
     private func setupTableView() {
 
         tableView.translatesAutoresizingMaskIntoConstraints = false
-
         tableView.dataSource = self
         tableView.delegate = self
 
@@ -118,27 +119,30 @@ final class AIAnalysisHistoryViewController: UIViewController {
         emptyLabel.numberOfLines = 0
         emptyLabel.textColor = .secondaryLabel
         emptyLabel.font = .systemFont(ofSize: 16)
-
         emptyLabel.translatesAutoresizingMaskIntoConstraints = false
 
-        tableView.backgroundView = emptyLabel
+        let backgroundView = UIView()
+
+        backgroundView.addSubview(emptyLabel)
 
         NSLayoutConstraint.activate([
 
             emptyLabel.leadingAnchor.constraint(
-                equalTo: tableView.backgroundView!.leadingAnchor,
+                equalTo: backgroundView.leadingAnchor,
                 constant: 30
             ),
 
             emptyLabel.trailingAnchor.constraint(
-                equalTo: tableView.backgroundView!.trailingAnchor,
+                equalTo: backgroundView.trailingAnchor,
                 constant: -30
             ),
 
             emptyLabel.centerYAnchor.constraint(
-                equalTo: tableView.backgroundView!.centerYAnchor
+                equalTo: backgroundView.centerYAnchor
             )
         ])
+
+        tableView.backgroundView = backgroundView
     }
 }
 

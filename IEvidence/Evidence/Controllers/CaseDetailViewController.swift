@@ -11,6 +11,7 @@ class CaseDetailViewController: UIViewController {
     private let historyButton = UIButton(type: .system)
     private let exportReportButton = UIButton(type: .system)
     private let verifyReportButton = UIButton(type: .system)
+    private let caseStatusButton = UIButton(type: .system)
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -18,6 +19,7 @@ class CaseDetailViewController: UIViewController {
         setupScreen()
         setupUI()
         displayCaseDetails()
+        updateCaseStatusButton()
     }
 
     // MARK: - Screen Setup
@@ -105,6 +107,22 @@ class CaseDetailViewController: UIViewController {
             for: .touchUpInside
         )
 
+        // Close / Reopen Case Button
+
+        caseStatusButton.titleLabel?.font = .systemFont(
+            ofSize: 16,
+            weight: .semibold
+        )
+
+        caseStatusButton.setTitleColor(.white, for: .normal)
+        caseStatusButton.layer.cornerRadius = 10
+
+        caseStatusButton.addTarget(
+            self,
+            action: #selector(caseStatusButtonTapped),
+            for: .touchUpInside
+        )
+
         // Scroll View
 
         let scrollView = UIScrollView()
@@ -122,7 +140,8 @@ class CaseDetailViewController: UIViewController {
                 evidenceButton,
                 historyButton,
                 exportReportButton,
-                verifyReportButton
+                verifyReportButton,
+                caseStatusButton
             ]
         )
 
@@ -191,8 +210,43 @@ class CaseDetailViewController: UIViewController {
 
             verifyReportButton.heightAnchor.constraint(
                 equalToConstant: 50
+            ),
+
+            caseStatusButton.heightAnchor.constraint(
+                equalToConstant: 50
             )
         ])
+    }
+
+    // MARK: - Case Status
+
+    private var isCaseClosed: Bool {
+
+        return caseDetails.status
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .caseInsensitiveCompare("Closed") == .orderedSame
+    }
+
+    private func updateCaseStatusButton() {
+
+        if isCaseClosed {
+
+            caseStatusButton.setTitle(
+                "Reopen Case",
+                for: .normal
+            )
+
+            caseStatusButton.backgroundColor = .systemGreen
+
+        } else {
+
+            caseStatusButton.setTitle(
+                "Close Case",
+                for: .normal
+            )
+
+            caseStatusButton.backgroundColor = .systemRed
+        }
     }
 
     // MARK: - Display Case Details
@@ -235,13 +289,124 @@ class CaseDetailViewController: UIViewController {
         """
     }
 
+    // MARK: - Close / Reopen Case
+
+    @objc private func caseStatusButtonTapped() {
+
+        let newStatus = isCaseClosed ? "Active" : "Closed"
+
+        let alertTitle = isCaseClosed
+            ? "Reopen Case?"
+            : "Close Case?"
+
+        let alertMessage = isCaseClosed
+            ? "Are you sure you want to reopen this case? Its status will change to Active."
+            : "Are you sure you want to close this case? Its status will change to Closed."
+
+        let actionTitle = isCaseClosed
+            ? "Reopen Case"
+            : "Close Case"
+
+        let alert = UIAlertController(
+            title: alertTitle,
+            message: alertMessage,
+            preferredStyle: .alert
+        )
+
+        alert.addAction(
+            UIAlertAction(
+                title: "Cancel",
+                style: .cancel
+            )
+        )
+
+        alert.addAction(
+            UIAlertAction(
+                title: actionTitle,
+                style: .destructive
+            ) { [weak self] _ in
+
+                guard let self = self else {
+                    return
+                }
+
+                let updated = CaseStorage.shared.updateCaseStatus(
+                    caseNumber: self.caseDetails.caseNumber,
+                    newStatus: newStatus
+                )
+
+                guard updated else {
+
+                    let errorAlert = UIAlertController(
+                        title: "Update Failed",
+                        message: "Unable to update the case status. Please try again.",
+                        preferredStyle: .alert
+                    )
+
+                    errorAlert.addAction(
+                        UIAlertAction(
+                            title: "OK",
+                            style: .default
+                        )
+                    )
+
+                    self.present(errorAlert, animated: true)
+
+                    return
+                }
+
+                // Update the current case details.
+
+                self.caseDetails = CaseModel(
+                    caseNumber: self.caseDetails.caseNumber,
+                    firNumber: self.caseDetails.firNumber,
+                    caseTitle: self.caseDetails.caseTitle,
+                    crimeType: self.caseDetails.crimeType,
+                    caseDescription: self.caseDetails.caseDescription,
+                    incidentDate: self.caseDetails.incidentDate,
+                    status: newStatus
+                )
+
+                self.displayCaseDetails()
+                self.updateCaseStatusButton()
+
+                let successTitle = newStatus == "Closed"
+                    ? "Case Closed"
+                    : "Case Reopened"
+
+                let successMessage = newStatus == "Closed"
+                    ? "The case has been successfully closed."
+                    : "The case has been successfully reopened."
+
+                let successAlert = UIAlertController(
+                    title: successTitle,
+                    message: successMessage,
+                    preferredStyle: .alert
+                )
+
+                successAlert.addAction(
+                    UIAlertAction(
+                        title: "OK",
+                        style: .default
+                    )
+                )
+
+                self.present(successAlert, animated: true)
+            }
+        )
+
+        present(alert, animated: true)
+    }
+
     // MARK: - Open Evidence
 
     @objc private func openEvidence() {
 
         BiometricAuth.shared.authenticate { [weak self] success, error in
 
-            guard let self = self else { return }
+            guard let self = self else {
+                return
+            }
 
             guard success else {
 
@@ -256,6 +421,7 @@ class CaseDetailViewController: UIViewController {
                 )
 
                 self.present(alert, animated: true)
+
                 return
             }
 
@@ -274,35 +440,14 @@ class CaseDetailViewController: UIViewController {
 
     @objc private func openHistory() {
 
-        BiometricAuth.shared.authenticate { [weak self] success, error in
+        let historyVC = EvidenceHistoryViewController()
 
-            guard let self = self else { return }
+        historyVC.caseNumber = caseDetails.caseNumber
 
-            guard success else {
-
-                let alert = UIAlertController(
-                    title: "Authentication Failed",
-                    message: error ?? "Authentication is required to access audit history.",
-                    preferredStyle: .alert
-                )
-
-                alert.addAction(
-                    UIAlertAction(title: "OK", style: .default)
-                )
-
-                self.present(alert, animated: true)
-                return
-            }
-
-            let historyVC = EvidenceHistoryViewController()
-
-            historyVC.caseNumber = self.caseDetails.caseNumber
-
-            self.navigationController?.pushViewController(
-                historyVC,
-                animated: true
-            )
-        }
+        navigationController?.pushViewController(
+            historyVC,
+            animated: true
+        )
     }
 
     // MARK: - Export PDF Report
@@ -311,7 +456,9 @@ class CaseDetailViewController: UIViewController {
 
         BiometricAuth.shared.authenticate { [weak self] success, error in
 
-            guard let self = self else { return }
+            guard let self = self else {
+                return
+            }
 
             guard success else {
 
@@ -326,23 +473,22 @@ class CaseDetailViewController: UIViewController {
                 )
 
                 self.present(alert, animated: true)
+
                 return
             }
-
-            // Fetch evidence belonging to this case
 
             let evidenceList = EvidenceStorage.shared.fetchEvidence(
                 for: self.caseDetails.caseNumber
             )
-
-            // Generate PDF Report
 
             EvidenceReportGenerator.shared.generateReport(
                 caseDetails: self.caseDetails,
                 evidenceList: evidenceList
             ) { [weak self] fileURL in
 
-                guard let self = self else { return }
+                guard let self = self else {
+                    return
+                }
 
                 guard let fileURL = fileURL else {
 
@@ -357,10 +503,9 @@ class CaseDetailViewController: UIViewController {
                     )
 
                     self.present(alert, animated: true)
+
                     return
                 }
-
-                // Share Generated PDF
 
                 let activityVC = UIActivityViewController(
                     activityItems: [fileURL],
@@ -373,10 +518,7 @@ class CaseDetailViewController: UIViewController {
                 activityVC.popoverPresentationController?.sourceRect =
                     self.exportReportButton.bounds
 
-                self.present(
-                    activityVC,
-                    animated: true
-                )
+                self.present(activityVC, animated: true)
             }
         }
     }
@@ -385,43 +527,18 @@ class CaseDetailViewController: UIViewController {
 
     @objc private func verifyReportTapped() {
 
-        BiometricAuth.shared.authenticate { [weak self] success, error in
+        let evidenceList = EvidenceStorage.shared.fetchEvidence(
+            for: caseDetails.caseNumber
+        )
 
-            guard let self = self else { return }
+        let scanner = ReportQRCodeVerificationViewController()
 
-            guard success else {
+        scanner.caseDetails = caseDetails
+        scanner.evidenceList = evidenceList
 
-                let alert = UIAlertController(
-                    title: "Authentication Failed",
-                    message: error ?? "Authentication is required to verify this report.",
-                    preferredStyle: .alert
-                )
-
-                alert.addAction(
-                    UIAlertAction(title: "OK", style: .default)
-                )
-
-                self.present(alert, animated: true)
-                return
-            }
-
-            // Fetch evidence belonging to this case
-
-            let evidenceList = EvidenceStorage.shared.fetchEvidence(
-                for: self.caseDetails.caseNumber
-            )
-
-            // Open PDF Report QR Scanner
-
-            let scanner = ReportQRCodeVerificationViewController()
-
-            scanner.caseDetails = self.caseDetails
-            scanner.evidenceList = evidenceList
-
-            self.navigationController?.pushViewController(
-                scanner,
-                animated: true
-            )
-        }
+        navigationController?.pushViewController(
+            scanner,
+            animated: true
+        )
     }
 }
