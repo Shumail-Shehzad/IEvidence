@@ -60,10 +60,10 @@ Backend integration, AI analysis, and blockchain integration are under developme
 
 **Shumail Shehzad**
 
-Aspiring iOS Developer | Swift | UIKit | Xcode
+Junior iOS Developer | Swift | UIKit | Xcode
 
 - [GitHub](https://github.com/Shumail-Shehzad)
-- [LinkedIn](https://www.linkedin.com/in/shumail-shehzad-154942417/)
+- [LinkedIn](https://www.linkedin.com/in/shumail-shehzad/)
 
 ## Purpose
 
