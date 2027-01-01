@@ -8,6 +8,8 @@ This project is developed as a Final Year Project (FYP) using Swift and UIKit.
 
 ## UI preview
 
+[Watch the 33-second silent iPhone simulator walkthrough](Screenshots/iEvidence-Portfolio-Walkthrough.mp4) (synthetic evidence only; no audio).
+
 Screens captured from the latest local standalone iOS build on an iPhone 12 simulator using synthetic test data. The public source may reflect an earlier UI revision.
 
 **Light mode**
