@@ -6,6 +6,18 @@ iEvidence is an iOS application designed to securely collect, manage, verify, an
 
 This project is developed as a Final Year Project (FYP) using Swift and UIKit.
 
+## UI preview
+
+Screens captured from the latest local standalone iOS build on an iPhone 12 simulator using synthetic test data. The public source may reflect an earlier UI revision.
+
+**Light mode**
+
+![iEvidence standalone light mode](Screenshots/standalone-light.png)
+
+**Dark mode**
+
+![iEvidence standalone dark mode](Screenshots/standalone-dark.png)
+
 ## Key Features
 
 - User login interface
