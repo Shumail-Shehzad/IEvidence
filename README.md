@@ -43,18 +43,30 @@ This project is developed as a Final Year Project (FYP) using Swift and UIKit.
 - QuickLook
 - Git and GitHub
 
-## Getting Started
+## Run locally
 
-1. Clone or download this repository.
-2. Open IEvidence.xcodeproj in Xcode.
-3. Select an iPhone simulator or physical device.
-4. Build and run the application.
+```bash
+git clone https://github.com/Shumail-Shehzad/IEvidence.git
+cd IEvidence
+open IEvidence.xcodeproj
+```
+
+In Xcode, select the IEvidence scheme and an iPhone simulator, then press Run. A physical iPhone is recommended for camera, GPS and biometric checks; configure signing with your own Apple development team for device installs.
+
+## Suggested demo workflow
+
+1. Sign in and create a sample case.
+2. Attach a synthetic photo, video or PDF.
+3. Open evidence details, inspect metadata and verify file integrity.
+4. Generate or scan a QR code, inspect custody history and export a PDF report.
+
+Use only synthetic evidence for demonstrations. Never commit real case files, signing secrets, passwords or database credentials.
 
 ## Project Status
 
-The iOS application currently supports local evidence management and verification.
+This repository showcases the standalone native iOS application with local evidence management and verification.
 
-Backend integration, AI analysis, and blockchain integration are under development.
+AI analysis and blockchain verification interfaces are development-stage components. File hash matching demonstrates integrity, not legal admissibility or proof of origin. This is a university project, not a production evidence system.
 
 ## Developer
 
